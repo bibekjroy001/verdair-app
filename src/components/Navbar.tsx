@@ -29,7 +29,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [providerInput, setProviderInput] = useState<'gemini' | 'claude' | 'offline'>('offline');
   const [keySavedMessage, setKeySavedMessage] = useState(false);
 
-  // Weather.com Style Search Popover State
   const [isSearchPopoverOpen, setIsSearchPopoverOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<LocationPreset[]>([]);
@@ -38,7 +37,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const searchPopoverRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Debounced geocoding search
   useEffect(() => {
     if (!searchQuery.trim() || searchQuery.trim().length < 2) {
       setSearchResults([]);
@@ -56,7 +54,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Click outside listener
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (searchPopoverRef.current && !searchPopoverRef.current.contains(e.target as Node)) {
@@ -110,123 +107,117 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-      {/* Weather.com Top Header Bar */}
-      <header className="sticky top-0 z-40 w-full bg-white dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800/80 shadow-xs transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          {/* Left Cluster: Weather Channel Style Blue Square Brand + Name */}
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="h-9 w-9 rounded-md bg-[#1B4DE4] flex items-center justify-center text-white shadow-xs">
-              <Wind className="w-5 h-5 stroke-[2]" />
+      <header className="sticky top-0 z-40 w-full backdrop-blur-xl bg-white/80 dark:bg-black/80 border-b border-black/[0.06] dark:border-white/[0.08] transition-colors">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
+          {/* Brand Mark */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="h-8 w-8 rounded-xl bg-slate-900 dark:bg-white flex items-center justify-center text-white dark:text-zinc-950 shadow-xs">
+              <Wind className="w-4 h-4 stroke-[2.2]" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold tracking-tight text-base text-slate-900 dark:text-zinc-100">
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold tracking-tight text-sm sm:text-base text-slate-900 dark:text-white">
                   AeroGuard
                 </span>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-50 dark:bg-zinc-900 text-[#1B4DE4] dark:text-blue-400 border border-blue-200 dark:border-zinc-800">
-                  Air & Smog
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  AI
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400 hidden sm:block">
-                Atmospheric boundary layer & clinical bio-dosimetry
-              </p>
             </div>
           </div>
 
-          {/* Center Cluster: Weather.com Location Selector Pill */}
-          <div ref={searchPopoverRef} className="relative flex-1 max-w-md mx-2">
+          {/* Location Selector Pill */}
+          <div ref={searchPopoverRef} className="relative flex-1 max-w-sm mx-2">
             <button
+              type="button"
               onClick={() => {
                 setIsSearchPopoverOpen(!isSearchPopoverOpen);
                 setTimeout(() => searchInputRef.current?.focus(), 100);
               }}
-              className="w-full flex items-center justify-between px-3.5 py-2 bg-[#1E293B] hover:bg-[#0F172A] text-white rounded-full text-xs font-medium shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="w-full flex items-center justify-between px-3.5 py-1.5 backdrop-blur-xl bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.07] dark:hover:bg-white/[0.12] border border-black/[0.05] dark:border-white/[0.08] rounded-full text-xs font-medium text-slate-800 dark:text-zinc-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
               <div className="flex items-center gap-2 truncate">
-                <Navigation className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                <Navigation className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                 <span className="truncate">{currentLocation.name}</span>
-                <span className="text-slate-400 text-[11px] hidden sm:inline">({currentLocation.country})</span>
+                <span className="text-slate-400 dark:text-zinc-500 text-[11px] hidden sm:inline">· {currentLocation.country}</span>
               </div>
               <ChevronDown className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${isSearchPopoverOpen ? 'rotate-180' : ''}`} />
             </button>
 
-            {/* Weather.com Location Search Popover */}
+            {/* Apple Spotlight Search Popover */}
             {isSearchPopoverOpen && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-xl overflow-hidden z-50 p-3">
-                {/* Search Input Box */}
-                <div className="relative flex items-center mb-3">
+              <div className="absolute top-full left-0 right-0 mt-2 backdrop-blur-2xl bg-white/95 dark:bg-zinc-900/95 border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-2xl overflow-hidden z-50 p-3">
+                <div className="relative flex items-center mb-2.5">
                   <Search className="absolute left-3 w-4 h-4 text-slate-400 pointer-events-none" />
                   <input
                     ref={searchInputRef}
                     type="text"
-                    placeholder="Search city, town, or PIN code (e.g. 110001, Patna, London)..."
+                    placeholder="Search city, town, or PIN code..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-9 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-full text-xs font-medium text-slate-900 dark:text-zinc-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B4DE4] transition-all"
+                    className="w-full pl-9 pr-9 py-2 bg-black/[0.04] dark:bg-white/[0.06] border border-transparent focus:border-blue-500/40 rounded-xl text-xs font-medium text-slate-900 dark:text-zinc-100 placeholder-slate-400 focus:outline-none transition-all"
                   />
                   {isSearching && (
-                    <Loader2 className="absolute right-3 w-4 h-4 text-slate-400 animate-spin" />
+                    <Loader2 className="absolute right-3 w-3.5 h-3.5 text-slate-400 animate-spin" />
                   )}
                 </div>
 
-                {/* GPS Current Location Option */}
                 <button
+                  type="button"
                   onClick={handleDeviceLocation}
                   disabled={isLocatingDevice}
-                  className="w-full mb-2 p-2.5 bg-blue-50 dark:bg-zinc-800/80 hover:bg-blue-100 dark:hover:bg-zinc-800 text-[#1B4DE4] dark:text-blue-400 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors"
+                  className="w-full mb-2 p-2 bg-blue-500/10 hover:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-xl text-xs font-medium flex items-center justify-between transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
-                    <Navigation className="w-4 h-4" />
-                    <span>Use my current GPS location</span>
+                    <Navigation className="w-3.5 h-3.5" />
+                    <span>Current GPS Location</span>
                   </div>
                   {isLocatingDevice && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 </button>
 
-                {/* Results List */}
                 {searchResults.length > 0 ? (
                   <div className="space-y-1 max-h-56 overflow-y-auto">
-                    <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-2 py-1">
-                      Search results
-                    </div>
                     {searchResults.map((loc) => (
                       <button
                         key={loc.id}
+                        type="button"
                         onClick={() => {
                           onSelectLocation(loc);
                           setIsSearchPopoverOpen(false);
                           setSearchQuery('');
                         }}
-                        className="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-between text-slate-800 dark:text-zinc-200 transition-colors"
+                        className="w-full text-left px-3 py-2 text-xs rounded-xl hover:bg-black/[0.05] dark:hover:bg-white/[0.08] flex items-center justify-between text-slate-800 dark:text-zinc-200 transition-colors"
                       >
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 truncate">
                           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span className="font-semibold text-slate-900 dark:text-zinc-100">{loc.name}</span>
-                          <span className="text-slate-500 text-[11px]">({loc.country})</span>
+                          <span className="font-medium text-slate-900 dark:text-zinc-100">{loc.name}</span>
+                          <span className="text-slate-400 text-[11px] truncate">{loc.country}</span>
                         </div>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-[10px] text-slate-400 font-mono shrink-0 ml-2">
                           {loc.latitude.toFixed(2)}°, {loc.longitude.toFixed(2)}°
                         </span>
                       </button>
                     ))}
                   </div>
                 ) : searchQuery.trim().length >= 2 ? (
-                  <div className="py-4 text-center text-xs text-slate-500">
-                    No locations found for &quot;{searchQuery}&quot;. Try city name or PIN code.
+                  <div className="py-4 text-center text-xs text-slate-400">
+                    No matching locations found.
                   </div>
                 ) : (
                   <div>
-                    <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-2 py-1 mb-1">
+                    <div className="text-[10px] font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider px-2 py-1 mb-1">
                       Major Metros
                     </div>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="grid grid-cols-2 gap-1">
                       {PRESET_LOCATIONS.map((loc) => (
                         <button
                           key={loc.id}
+                          type="button"
                           onClick={() => {
                             onSelectLocation(loc);
                             setIsSearchPopoverOpen(false);
                           }}
-                          className="text-left px-2.5 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200 font-medium transition-colors flex items-center justify-between"
+                          className="text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-slate-800 dark:text-zinc-200 font-medium transition-colors flex items-center justify-between"
                         >
                           <span className="truncate">{loc.name}</span>
                           <span className="text-[10px] text-slate-400 ml-1">{loc.country}</span>
@@ -239,171 +230,144 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {/* Right Cluster: Refresh, AI Settings, Theme Toggle */}
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Live Indicator */}
+          {/* Action Utilities */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <div
-              className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium border ${
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
                 isLiveOrCached === 'live'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-slate-100 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
+                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-black/[0.04] dark:bg-white/[0.06] border-black/[0.05] dark:border-white/[0.07] text-slate-600 dark:text-zinc-400'
               }`}
             >
-              <Radio className="w-3 h-3 text-emerald-500" />
+              <Radio className="w-3 h-3 text-emerald-500 animate-pulse" />
               <span>{isLiveOrCached === 'live' ? 'Live Telemetry' : 'Cached'}</span>
             </div>
 
-            {/* Refresh Button */}
             <button
+              type="button"
               onClick={onRefresh}
               disabled={isRefreshing}
               aria-label="Refresh telemetry"
-              title="Refresh telemetry"
-              className="p-2 rounded-full bg-slate-100 dark:bg-zinc-900 hover:bg-slate-200 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-slate-700 dark:text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-500' : ''}`} />
             </button>
 
-            {/* AI Engine Button */}
             <button
+              type="button"
               onClick={openKeyModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-zinc-900 hover:bg-slate-200 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-800 dark:text-zinc-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-xs font-medium text-slate-800 dark:text-zinc-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
-              <Key className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span className="hidden sm:inline">AI Engine</span>
+              <Key className="w-3.5 h-3.5 text-blue-500" />
+              <span className="hidden md:inline">AI Engine</span>
             </button>
 
-            {/* Theme Toggle Button */}
             <button
+              type="button"
               onClick={onToggleDarkMode}
-              className="p-2 rounded-full bg-slate-100 dark:bg-zinc-900 hover:bg-slate-200 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-              aria-label="Toggle bright / dark mode"
-              title={isDarkMode ? 'Switch to Bright Mode' : 'Switch to Dark Mode'}
+              className="p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-slate-700 dark:text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              aria-label="Toggle dark mode"
             >
-              {isDarkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-700" />}
+              {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-700" />}
             </button>
           </div>
         </div>
       </header>
 
-      {/* AI Key Configuration Modal */}
+      {/* AI Key Configuration Modal (Apple Sheet Style) */}
       {showKeyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 shadow-2xl relative text-slate-900 dark:text-zinc-100">
-            <div className="flex items-center justify-between mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-md">
+          <div className="w-full max-w-md backdrop-blur-2xl bg-white/95 dark:bg-zinc-900/95 border border-black/[0.08] dark:border-white/[0.1] rounded-3xl p-6 shadow-2xl relative text-slate-900 dark:text-zinc-100">
+            <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-blue-600 dark:text-emerald-400" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+                <ShieldCheck className="w-5 h-5 text-blue-500" />
+                <h3 className="text-base font-semibold text-slate-900 dark:text-zinc-100">
                   AI Model Configuration
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setShowKeyModal(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 text-sm focus:outline-none"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 text-xs p-1 rounded-full"
               >
                 ✕
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-zinc-400 mb-4 leading-relaxed">
-              AeroGuard AI supports Google Gemini 2.5 Flash and Claude 3.5 Sonnet, with an automatic zero-quota offline clinical engine.
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4 leading-relaxed">
+              Select between Google Gemini 2.5 Flash, Claude 3.5 Sonnet, or the local zero-quota clinical engine.
             </p>
 
             <form onSubmit={handleSaveKeys} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
-                  Active Reasoning Engine
+                  Reasoning Engine
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setProviderInput('gemini')}
-                    className={`py-1.5 px-2 rounded-lg text-xs font-semibold border text-center transition-colors ${
-                      providerInput === 'gemini'
-                        ? 'bg-blue-50 border-blue-500 text-blue-700 dark:bg-zinc-800 dark:text-blue-400'
-                        : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    Google Gemini
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setProviderInput('claude')}
-                    className={`py-1.5 px-2 rounded-lg text-xs font-semibold border text-center transition-colors ${
-                      providerInput === 'claude'
-                        ? 'bg-blue-50 border-blue-500 text-blue-700 dark:bg-zinc-800 dark:text-blue-400'
-                        : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    Claude 3.5
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setProviderInput('offline')}
-                    className={`py-1.5 px-2 rounded-lg text-xs font-semibold border text-center transition-colors ${
-                      providerInput === 'offline'
-                        ? 'bg-blue-50 border-blue-500 text-blue-700 dark:bg-zinc-800 dark:text-blue-400'
-                        : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    Offline Math
-                  </button>
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.06]">
+                  {(['gemini', 'claude', 'offline'] as const).map((prov) => (
+                    <button
+                      key={prov}
+                      type="button"
+                      onClick={() => setProviderInput(prov)}
+                      className={`py-1.5 px-2 rounded-lg text-xs font-medium transition-all text-center ${
+                        providerInput === prov
+                          ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {prov === 'gemini' ? 'Gemini' : prov === 'claude' ? 'Claude' : 'Offline'}
+                    </button>
+                  ))}
                 </div>
               </div>
 
               {providerInput === 'gemini' && (
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                    Google Gemini API Key
+                    Gemini API Key
                   </label>
                   <input
                     type="password"
                     placeholder="AIzaSy..."
                     value={geminiKeyInput}
                     onChange={(e) => setGeminiKeyInput(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs font-mono text-slate-900 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-black/[0.04] dark:bg-white/[0.06] border border-transparent focus:border-blue-500/40 rounded-xl text-xs font-mono text-slate-900 dark:text-zinc-200 focus:outline-none"
                   />
-                  <span className="text-[11px] text-slate-500 mt-1 block">
-                    Free from{' '}
-                    <a href="https://aistudio.google.com/" target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
-                      Google AI Studio
-                    </a>
-                  </span>
                 </div>
               )}
 
               {providerInput === 'claude' && (
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                    Anthropic Claude API Key
+                    Claude API Key
                   </label>
                   <input
                     type="password"
                     placeholder="sk-ant-..."
                     value={claudeKeyInput}
                     onChange={(e) => setClaudeKeyInput(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs font-mono text-slate-900 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-black/[0.04] dark:bg-white/[0.06] border border-transparent focus:border-blue-500/40 rounded-xl text-xs font-mono text-slate-900 dark:text-zinc-200 focus:outline-none"
                   />
                 </div>
               )}
 
               {providerInput === 'offline' && (
-                <div className="p-3 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
-                  Deterministic mode active. Uses CPCB piecewise calculation and planetary boundary layer inversion formulas without external API calls.
+                <div className="p-3 bg-black/[0.03] dark:bg-white/[0.04] rounded-xl text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+                  Deterministic mode active. Utilizes CPCB piecewise algorithms and boundary layer physics with zero cloud dependencies.
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
                 <button
                   type="button"
                   onClick={() => setShowKeyModal(false)}
-                  className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-800 dark:text-zinc-400 transition-colors"
+                  className="px-3 py-1.5 text-xs text-slate-500 hover:text-slate-800 dark:text-zinc-400 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-[#1B4DE4] hover:bg-blue-600 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shadow-xs"
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium rounded-full transition-colors flex items-center gap-1.5 shadow-xs"
                 >
                   {keySavedMessage ? (
                     <>
@@ -411,7 +375,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <span>Saved</span>
                     </>
                   ) : (
-                    <span>Save settings</span>
+                    <span>Save</span>
                   )}
                 </button>
               </div>

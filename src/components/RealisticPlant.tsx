@@ -7,7 +7,7 @@ import {
   type PlantBioStatus,
   type WeatherEffectMode,
 } from '../utils/plantPhysics';
-import { usePlantScene } from './plant/usePlantScene';
+import { usePlantScene, checkWebGLSupport } from './plant/usePlantScene';
 import { PlantWeatherControls } from './plant/PlantWeatherControls';
 
 export { computePlantBioStatus, type PlantBioStatus };
@@ -44,7 +44,7 @@ export const RealisticPlant: React.FC<RealisticPlantProps> = ({
   );
 
   const [weatherOverride, setWeatherOverride] = useState<WeatherEffectMode | 'auto'>('auto');
-  const [hasWebGlError, setHasWebGlError] = useState(false);
+  const [hasWebGlError, setHasWebGlError] = useState(() => !checkWebGLSupport());
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Hook 3D WebGL scene to canvas
@@ -153,25 +153,53 @@ export const RealisticPlant: React.FC<RealisticPlantProps> = ({
                 </linearGradient>
                 <linearGradient id="fallbackLeaf" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor={bio.highlightColor} />
-                  <stop offset="50%" stopColor={bio.chlorophyllColor} />
+                  <stop offset="45%" stopColor={bio.chlorophyllColor} />
                   <stop offset="100%" stopColor={bio.shadowColor} />
                 </linearGradient>
+                {bio.sootDustOpacity > 0 && (
+                  <radialGradient id="fallbackSoot" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#292524" stopOpacity={bio.sootDustOpacity * 0.4} />
+                    <stop offset="100%" stopColor="#57534e" stopOpacity={bio.sootDustOpacity * 0.15} />
+                  </radialGradient>
+                )}
               </defs>
-              <path d="M 150 280 Q 150 190 150 120" stroke={bio.shadowColor} strokeWidth="8" strokeLinecap="round" fill="none" />
-              <g transform={`rotate(${bio.leafAngleDeg} 110 190)`}>
-                <path d="M 90 180 C 40 170, 20 120, 45 85 C 70 60, 115 90, 125 140 Z" fill="url(#fallbackLeaf)" />
-                <path d="M 90 180 Q 75 130 45 85" stroke={bio.highlightColor} strokeWidth="2" fill="none" opacity="0.8" />
+
+              {/* Main Trunk and Lateral Petioles */}
+              <path d="M 150 280 L 150 130" stroke={bio.shadowColor} strokeWidth="8" strokeLinecap="round" fill="none" />
+              <path d="M 150 215 Q 120 205 95 190" stroke={bio.shadowColor} strokeWidth="5.5" strokeLinecap="round" fill="none" />
+              <path d="M 150 195 Q 180 185 205 170" stroke={bio.shadowColor} strokeWidth="5.5" strokeLinecap="round" fill="none" />
+
+              {/* Left Leaf */}
+              <g transform={`rotate(${bio.leafAngleDeg} 95 190)`}>
+                <path d="M 95 190 C 55 185, 30 145, 50 110 C 70 80, 110 100, 120 150 C 125 175, 105 190, 95 190 Z" fill="url(#fallbackLeaf)" />
+                <path d="M 95 190 Q 75 145 50 110" stroke={bio.highlightColor} strokeWidth="2.5" fill="none" opacity="0.8" />
+                {bio.sootDustOpacity > 0 && (
+                  <path d="M 95 190 C 55 185, 30 145, 50 110 C 70 80, 110 100, 120 150 Z" fill="url(#fallbackSoot)" />
+                )}
               </g>
-              <g transform={`rotate(${-bio.leafAngleDeg} 190 190)`}>
-                <path d="M 210 160 C 260 150, 280 100, 255 65 C 230 40, 185 70, 175 120 Z" fill="url(#fallbackLeaf)" />
-                <path d="M 210 160 Q 225 110 255 65" stroke={bio.highlightColor} strokeWidth="2" fill="none" opacity="0.8" />
+
+              {/* Right Leaf */}
+              <g transform={`rotate(${-bio.leafAngleDeg} 205 170)`}>
+                <path d="M 205 170 C 245 165, 270 125, 250 90 C 230 60, 190 80, 180 130 C 175 155, 195 170, 205 170 Z" fill="url(#fallbackLeaf)" />
+                <path d="M 205 170 Q 225 125 250 90" stroke={bio.highlightColor} strokeWidth="2.5" fill="none" opacity="0.8" />
+                {bio.sootDustOpacity > 0 && (
+                  <path d="M 205 170 C 245 165, 270 125, 250 90 C 230 60, 190 80, 180 130 Z" fill="url(#fallbackSoot)" />
+                )}
               </g>
-              <g transform={`scale(${1 - Math.abs(bio.leafAngleDeg) * 0.005}) origin-[150px_120px]`}>
-                <path d="M 150 120 C 120 80, 120 30, 150 10 C 180 30, 180 80, 150 120 Z" fill="url(#fallbackLeaf)" />
+
+              {/* Top Center Leaf */}
+              <g transform={`translate(150, 130) scale(${Math.max(0.65, 1 - Math.abs(bio.leafAngleDeg) * 0.005)}) translate(-150, -130)`}>
+                <path d="M 150 130 C 120 90, 120 40, 150 15 C 180 40, 180 90, 150 130 Z" fill="url(#fallbackLeaf)" />
+                <path d="M 150 130 V 20" stroke={bio.highlightColor} strokeWidth="2.5" fill="none" opacity="0.8" />
+                {bio.sootDustOpacity > 0 && (
+                  <path d="M 150 130 C 120 90, 120 40, 150 15 C 180 40, 180 90, 150 130 Z" fill="url(#fallbackSoot)" />
+                )}
               </g>
-              <ellipse cx="150" cy="275" rx="55" ry="10" fill="#3f2716" />
-              <path d="M 95 275 L 110 340 Q 150 350 190 340 L 205 275 Z" fill="url(#fallbackPot)" />
-              <ellipse cx="150" cy="275" rx="57" ry="12" fill="#cbd5e1" />
+
+              {/* Ceramic Pot and Soil */}
+              <ellipse cx="150" cy="275" rx="58" ry="12" fill="#3f2716" />
+              <path d="M 95 275 L 108 342 Q 150 352 192 342 L 205 275 Z" fill="url(#fallbackPot)" />
+              <ellipse cx="150" cy="275" rx="60" ry="14" fill="#cbd5e1" />
             </svg>
           </div>
         )}

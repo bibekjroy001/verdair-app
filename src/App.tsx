@@ -24,11 +24,28 @@ import {
   Box,
   Calendar,
   Layers,
-  LayoutDashboard,
+  Sparkles,
   ChevronDown,
   ChevronUp,
-  Sparkles,
+  Leaf,
 } from 'lucide-react';
+
+type TabKey = 'overview' | 'inversion' | 'scheduler' | 'indoor' | 'impact' | 'copilot';
+
+interface TabItem {
+  key: TabKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const TABS: TabItem[] = [
+  { key: 'overview', label: 'Overview', icon: Leaf },
+  { key: 'inversion', label: 'Inversion', icon: Layers },
+  { key: 'scheduler', label: 'Family Routine', icon: Calendar },
+  { key: 'indoor', label: 'Indoor Shield', icon: Box },
+  { key: 'impact', label: 'Impact Ledger', icon: Activity },
+  { key: 'copilot', label: 'AI Co-Pilot', icon: Bot },
+];
 
 export function App() {
   const [currentLocation, setCurrentLocation] = useState<LocationPreset>(PRESET_LOCATIONS[0]);
@@ -36,14 +53,20 @@ export function App() {
   const [inversion, setInversion] = useState<InversionAnalysis>(() => computeDiurnalBoundaryLayer(metrics.aqiResult.aqi));
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [connectionStatus, setConnectionStatus] = useState<'live' | 'cached' | 'fallback'>('live');
-  // Default to false for Weather.com Bright Mode
   const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'inversion' | 'scheduler' | 'indoor' | 'impact' | 'copilot'>('overview');
+  const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [sharedPersona, setSharedPersona] = useState<VulnerabilityPersona>('INFANT_TODDLER');
   const [showAdvancedData, setShowAdvancedData] = useState<boolean>(false);
 
-  // Real-time Voice Sentinel Hook
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isDarkMode]);
+
   const {
     isListening,
     isSpeaking,
@@ -94,8 +117,8 @@ export function App() {
   };
 
   return (
-    <div className={`min-h-screen ${isDarkMode ? 'dark bg-zinc-950 text-zinc-100' : 'bg-[#F5F7F9] text-slate-900'} flex flex-col font-sans antialiased selection:bg-blue-500/20 selection:text-blue-600`}>
-      {/* Weather.com Top Header */}
+    <div className={`min-h-screen ${isDarkMode ? 'dark bg-black text-zinc-100' : 'bg-[#FBFBFD] text-slate-900'} flex flex-col font-sans antialiased selection:bg-blue-500/20 selection:text-blue-600`}>
+      {/* Apple Frosted Navigation Bar */}
       <Navbar
         currentLocation={currentLocation}
         onSelectLocation={handleSelectLocation}
@@ -106,160 +129,98 @@ export function App() {
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
       />
 
-      {/* Main 3-Column Weather.com Architecture */}
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Navigation Rail (Weather.com Desktop Sidebar ~200px / 3 cols) */}
-          <aside className="lg:col-span-3">
-            <div className="sticky top-20 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-3 shadow-xs">
-              <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                Airshed Forecasts
-              </div>
-              <nav aria-label="Sidebar navigation" className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('overview')}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all ${
-                    activeTab === 'overview'
-                      ? 'bg-[#1B4DE4] text-white shadow-xs'
-                      : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  <LayoutDashboard className="w-4 h-4 shrink-0" />
-                  <span>Today&apos;s Overview</span>
-                </button>
+      {/* Main Container */}
+      <div className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col items-center">
+        {/* Apple Native Segmented Control */}
+        <nav
+          aria-label="App sections"
+          className="w-fit max-w-full mx-auto mb-8 p-1 backdrop-blur-xl bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.04] dark:border-white/[0.06] rounded-full flex items-center justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar shadow-xs px-2"
+        >
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer ${
+                  isActive
+                    ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-blue-500' : ''}`} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('inversion')}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all ${
-                    activeTab === 'inversion'
-                      ? 'bg-[#1B4DE4] text-white shadow-xs'
-                      : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  <Layers className="w-4 h-4 shrink-0" />
-                  <span>Hourly Inversion</span>
-                </button>
+        {/* Content View */}
+        <main className="w-full">
+          {/* Overview Hero Stage */}
+          {activeTab === 'overview' && (
+            <div className="space-y-8 animate-fadeIn">
+              {/* Undisputed Hero Botanical Bio-Sentinel */}
+              <div className="flex flex-col items-center">
+                <RealisticPlant
+                  metrics={metrics}
+                  inversion={inversion}
+                  isListening={isListening}
+                  isSpeaking={isSpeaking}
+                  transcriptText={transcript}
+                  plantReplyText={plantReply}
+                  onToggleMic={toggleListening}
+                />
 
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('scheduler')}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all ${
-                    activeTab === 'scheduler'
-                      ? 'bg-[#1B4DE4] text-white shadow-xs'
-                      : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  <Calendar className="w-4 h-4 shrink-0" />
-                  <span>Family Daily Routine</span>
-                </button>
-              </nav>
-
-              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-800 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                Smog Defense Lab
-              </div>
-              <nav aria-label="Lab navigation" className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('indoor')}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all ${
-                    activeTab === 'indoor'
-                      ? 'bg-[#1B4DE4] text-white shadow-xs'
-                      : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  <Box className="w-4 h-4 shrink-0" />
-                  <span>Indoor Air & DIY Filter</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('impact')}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all ${
-                    activeTab === 'impact'
-                      ? 'bg-[#1B4DE4] text-white shadow-xs'
-                      : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  <Activity className="w-4 h-4 shrink-0" />
-                  <span>Health Exposure & Savings</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('copilot')}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all ${
-                    activeTab === 'copilot'
-                      ? 'bg-[#1B4DE4] text-white shadow-xs'
-                      : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  <Bot className="w-4 h-4 shrink-0" />
-                  <span>AI Smog Co-Pilot</span>
-                </button>
-              </nav>
-            </div>
-          </aside>
-
-          {/* Center Main Content Area (9 cols on Desktop) */}
-          <main className="lg:col-span-9 space-y-6">
-            {/* Top Atmospheric Overview (Rendered on 'overview' tab) */}
-            {activeTab === 'overview' && (
-              <div className="space-y-6">
-                {/* Central Reactive Botanical Sentinel & Voice Assistant */}
-                <div className="flex flex-col items-center">
-                  <RealisticPlant
-                    metrics={metrics}
-                    inversion={inversion}
-                    isListening={isListening}
-                    isSpeaking={isSpeaking}
-                    transcriptText={transcript}
-                    plantReplyText={plantReply}
-                    onToggleMic={toggleListening}
-                  />
-
-                  {voiceError && (
-                    <div className="mt-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-3 py-1.5 rounded-full">
-                      {voiceError}
-                    </div>
-                  )}
-
-                  {/* Clean Advanced Data Drawer Toggle */}
-                  <div className="mt-4 text-center">
-                    <button
-                      type="button"
-                      onClick={() => setShowAdvancedData(!showAdvancedData)}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-zinc-300 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-all shadow-xs cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>{showAdvancedData ? 'Hide Advanced Airshed Data' : 'Explore Advanced Airshed & Science Data'}</span>
-                      {showAdvancedData ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Collapsible Advanced Airshed & Telemetry Section */}
-                {showAdvancedData && (
-                  <div className="space-y-6 pt-2">
-                    <AqiRadar
-                      metrics={metrics}
-                      inversion={inversion}
-                      onOpenReportModal={() => setIsReportModalOpen(true)}
-                      onImproveLocation={handleManualRefresh}
-                    />
-                    <InversionTimeline inversion={inversion} />
+                {voiceError && (
+                  <div className="mt-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3.5 py-1 rounded-full">
+                    {voiceError}
                   </div>
                 )}
+
+                {/* Apple Drawer Toggle Button */}
+                <div className="mt-6 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedData(!showAdvancedData)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium backdrop-blur-xl bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.07] dark:hover:bg-white/[0.12] border border-black/[0.05] dark:border-white/[0.08] text-slate-800 dark:text-zinc-200 transition-all cursor-pointer shadow-2xs"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-blue-500" />
+                    <span>{showAdvancedData ? 'Collapse Science & Telemetry' : 'Deep-Dive Science & Airshed Telemetry'}</span>
+                    {showAdvancedData ? <ChevronUp className="w-3.5 h-3.5 text-slate-400" /> : <ChevronDown className="w-3.5 h-3.5 text-slate-400" />}
+                  </button>
+                </div>
               </div>
-            )}
 
-            {/* Individual Feature Tabs */}
-            {activeTab === 'inversion' && (
+              {/* Fluid Expandable Apple Data Sheet */}
+              {showAdvancedData && (
+                <section
+                  aria-label="Advanced Airshed Data"
+                  className="space-y-6 pt-2 animate-fadeIn transition-all duration-500"
+                >
+                  <div className="w-10 h-1 bg-black/10 dark:bg-white/15 rounded-full mx-auto -mb-2" />
+                  <AqiRadar
+                    metrics={metrics}
+                    inversion={inversion}
+                    onOpenReportModal={() => setIsReportModalOpen(true)}
+                    onImproveLocation={handleManualRefresh}
+                  />
+                  <InversionTimeline inversion={inversion} />
+                </section>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'inversion' && (
+            <div className="animate-fadeIn">
               <InversionTimeline inversion={inversion} />
-            )}
+            </div>
+          )}
 
-            {activeTab === 'scheduler' && (
+          {activeTab === 'scheduler' && (
+            <div className="animate-fadeIn">
               <FamilyScheduler
                 aqiData={metrics.aqiResult}
                 inversion={inversion}
@@ -267,17 +228,23 @@ export function App() {
                 selectedPersona={sharedPersona}
                 onSelectPersona={setSharedPersona}
               />
-            )}
+            </div>
+          )}
 
-            {activeTab === 'indoor' && (
+          {activeTab === 'indoor' && (
+            <div className="animate-fadeIn">
               <IndoorShieldLab />
-            )}
+            </div>
+          )}
 
-            {activeTab === 'impact' && (
+          {activeTab === 'impact' && (
+            <div className="animate-fadeIn">
               <DirectImpactLedger currentPm25={metrics.pm25} />
-            )}
+            </div>
+          )}
 
-            {activeTab === 'copilot' && (
+          {activeTab === 'copilot' && (
+            <div className="animate-fadeIn">
               <GeminiCoPilot
                 aqiData={metrics.aqiResult}
                 inversion={inversion}
@@ -285,29 +252,29 @@ export function App() {
                 selectedPersona={sharedPersona}
                 onSelectPersona={setSharedPersona}
               />
-            )}
-          </main>
-        </div>
+            </div>
+          )}
+        </main>
       </div>
 
-      {/* Citizen Incident Reporter Modal */}
+      {/* Citizen Report Modal */}
       <CitizenReportModal
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
         currentLocationName={currentLocation.name}
       />
 
-      {/* Weather.com Style Clean Footer */}
-      <footer className="mt-auto border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 py-6 text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+      {/* Apple Minimalist Footer */}
+      <footer className="mt-auto border-t border-black/[0.05] dark:border-white/[0.06] py-6 text-xs text-slate-400 dark:text-zinc-500">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-[#1B4DE4] dark:text-blue-400">AeroGuard AI</span>
+            <span className="font-semibold text-slate-700 dark:text-zinc-300">AeroGuard AI</span>
             <span>·</span>
-            <span>The Weather Channel & CPCB atmospheric boundary layer standard</span>
+            <span>Atmospheric boundary layer standard</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
-            <span>Open-Meteo Air Quality Telemetry</span>
+          <div className="flex flex-wrap items-center gap-3 text-slate-400 text-[11px]">
+            <span>Open-Meteo Air Telemetry</span>
             <span>·</span>
             <span>Corsi-Rosenthal Physics</span>
             <span>·</span>
