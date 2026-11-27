@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Droplets, Gauge, ShieldAlert, Sun, Wind, Lock, CheckCircle2, HeartPulse, Sparkles } from 'lucide-react';
+import { AlertTriangle, Gauge, Sun, Lock, CheckCircle2, HeartPulse, Sparkles } from 'lucide-react';
 import type { AirQualityMetrics } from '../services/openMeteoService';
 import type { InversionAnalysis } from '../utils/inversionEngine';
 
@@ -7,311 +7,344 @@ interface AqiRadarProps {
   metrics: AirQualityMetrics;
   inversion: InversionAnalysis;
   onOpenReportModal: () => void;
+  onImproveLocation?: () => void;
 }
 
-export const AqiRadar: React.FC<AqiRadarProps> = ({ metrics, inversion, onOpenReportModal }) => {
-  const { aqiResult, pm25, pm10, no2, co, temperature, humidity, windSpeed, locationName, country } = metrics;
-  const { aqi, category, dominantPollutant, usEpaAqi, subIndices } = aqiResult;
+export const AqiRadar: React.FC<AqiRadarProps> = ({
+  metrics,
+  inversion,
+  onOpenReportModal,
+  onImproveLocation,
+}) => {
+  const { aqiResult, pm25, pm10, no2, co, temperature, humidity, windSpeed, locationName, country, timestamp } = metrics;
+  const { aqi, category, dominantPollutant, usEpaAqi } = aqiResult;
   const isTrapHour = inversion.currentProfile.isMorningTrap;
   const isSolarHour = inversion.currentProfile.isSolarWindow;
-
-  // Severe alert threshold for medical caution
   const isSevereEmergency = aqi >= 301;
 
+  // Format timestamp like Weather.com ("As of 9:30 pm IST")
+  const formattedTime = new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+
+  // Circular gauge calculations (80px ring)
+  const radius = 34;
+  const circumference = 2 * Math.PI * radius;
+  const aqiClamped = Math.min(500, Math.max(0, aqi));
+  const strokeDashoffset = circumference - (aqiClamped / 500) * circumference;
+
   return (
-    <div className="flex flex-col gap-5">
-      {/* 1. SEVERE USER EMERGENCY DECISION BANNER (Plain Words for Non-Tech Families) */}
+    <div className="space-y-4">
+      {/* 1. Weather.com Section Title & Metadata Row */}
+      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-1">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">
+            {locationName} Air Quality & Weather
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+            {locationName}, {country} · As of {formattedTime} ·{' '}
+            <button
+              onClick={onImproveLocation}
+              className="text-[#1B4DE4] dark:text-blue-400 hover:underline font-medium focus:outline-none"
+            >
+              Improve location precision
+            </button>
+          </p>
+        </div>
+
+        <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-zinc-400">
+          CPCB NAQI Standard
+        </span>
+      </div>
+
+      {/* 2. Weather.com Severe Weather / Inversion Alert Banner */}
       <div
-        className={`rounded-xl border p-4 sm:p-5 shadow-sm transition-all ${
+        className={`rounded-2xl border p-4 shadow-xs transition-all ${
           isTrapHour || isSevereEmergency
-            ? 'bg-rose-950/40 border-rose-800/80'
+            ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-950 dark:text-rose-200'
             : isSolarHour
-            ? 'bg-emerald-950/40 border-emerald-800/80'
-            : 'bg-zinc-900 border-zinc-800'
+            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-950 dark:text-emerald-200'
+            : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900 text-amber-950 dark:text-amber-200'
         }`}
       >
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
             <div
-              className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
+              className={`p-2 rounded-xl shrink-0 mt-0.5 ${
                 isTrapHour || isSevereEmergency
-                  ? 'bg-rose-900/60 text-rose-300 border border-rose-700/80'
+                  ? 'bg-rose-600 text-white'
                   : isSolarHour
-                  ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-700/80'
-                  : 'bg-zinc-800 text-zinc-300'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-amber-600 text-white'
               }`}
             >
               {isTrapHour || isSevereEmergency ? (
-                <Lock className="w-6 h-6 stroke-[2]" />
+                <Lock className="w-5 h-5 stroke-[2]" />
               ) : isSolarHour ? (
-                <CheckCircle2 className="w-6 h-6 stroke-[2]" />
+                <CheckCircle2 className="w-5 h-5 stroke-[2]" />
               ) : (
-                <Wind className="w-6 h-6 stroke-[2]" />
+                <AlertTriangle className="w-5 h-5 stroke-[2]" />
               )}
             </div>
 
             <div>
-              <div className="flex flex-wrap items-center gap-2 mb-1">
-                <span className="text-xs font-mono uppercase px-2 py-0.5 rounded bg-black/40 border border-white/10 font-semibold tracking-wider text-zinc-300">
-                  Immediate Home Action
+              <div className="flex items-center gap-2 mb-0.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono">
+                  {isTrapHour ? 'Smog Trap Active' : isSolarHour ? 'Safe Ventilation Window' : 'Caution Advised'}
                 </span>
-                <span
-                  className={`text-xs font-semibold px-2 py-0.5 rounded ${
-                    isTrapHour || isSevereEmergency
-                      ? 'bg-rose-900/80 text-rose-200'
-                      : isSolarHour
-                      ? 'bg-emerald-900/80 text-emerald-200'
-                      : 'bg-zinc-800 text-zinc-300'
-                  }`}
-                >
-                  {isTrapHour
-                    ? 'Smog Trap Active'
-                    : isSolarHour
-                    ? 'Safe Ventilation Window'
-                    : 'Transitional Period'}
-                </span>
+                {isSevereEmergency && (
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-600 text-white">
+                    Emergency Levels
+                  </span>
+                )}
               </div>
 
-              <h2 className="text-lg sm:text-xl font-bold text-zinc-100 tracking-tight">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100">
                 {isTrapHour
-                  ? 'Keep All Windows & Doors Tightly Shut Right Now'
+                  ? 'Keep Outdoor Windows & Doors Tightly Sealed'
                   : isSolarHour
-                  ? 'Safe To Open Windows & Air Out Your Home Now'
-                  : 'Keep Outdoor Windows Closed; Ventilate Interior Rooms'}
+                  ? 'Safe to Cross-Ventilate Home Now Before 3:15 PM'
+                  : 'Keep Outdoor Windows Closed; Filter Indoor Air'}
               </h2>
 
-              <p className="text-xs sm:text-sm text-zinc-300 mt-1 max-w-3xl leading-relaxed">
+              <p className="text-xs text-slate-700 dark:text-zinc-300 mt-0.5 leading-relaxed">
                 {isTrapHour
-                  ? `Ground-level thermal inversion is trapping deadly combustion smoke and PM2.5 in a shallow ${inversion.currentProfile.mixingHeightMeters}m layer. Opening windows now will pollute your indoor air. Next safe clean-air window: ${inversion.solarWindow.startHour}:00.`
+                  ? `Ground-level thermal inversion is trapping smoke in a shallow ${inversion.currentProfile.mixingHeightMeters}m boundary layer. Opening windows now will poison indoor air. Next safe convective window: ${inversion.solarWindow.startHour}:00.`
                   : isSolarHour
-                  ? 'Solar warmth has temporarily broken the ground smog lid. Cross-ventilate your home for 30–45 minutes to flush out toxic indoor CO2 before the nocturnal inversion cap returns at 16:30.'
-                  : `Ambient PM2.5 is elevated (${pm25} µg/m³). Avoid outdoor exposure for toddlers, asthmatics, and seniors. Rely on indoor filtration or wet impingement curtains.`}
+                  ? 'Solar insolation has broken the ground smog cap. Ventilate rooms for 30–45 mins to flush indoor CO2 before inversion traps return.'
+                  : `Ambient PM2.5 is high (${pm25} µg/m³). Keep toddlers, asthmatics, and seniors indoors. Wear N95 respirator if stepping out.`}
               </p>
             </div>
           </div>
 
-          {/* Quick Doctor / Frugal Hack Action Buttons */}
-          <div className="flex items-center gap-2 w-full md:w-auto shrink-0 pt-2 md:pt-0">
-            {isSevereEmergency && (
-              <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-900/80 border border-rose-700 text-rose-100 text-xs font-medium">
-                <HeartPulse className="w-4 h-4 text-rose-300 shrink-0" />
-                <span>Keep inhalers ready</span>
-              </div>
-            )}
-            <button
-              onClick={onOpenReportModal}
-              className="px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-200 hover:text-rose-400 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 whitespace-nowrap"
-            >
-              <AlertTriangle className="w-4 h-4 text-rose-400" />
-              <span>Report Local Smoke</span>
-            </button>
-          </div>
+          <button
+            onClick={onOpenReportModal}
+            className="px-3.5 py-1.5 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shrink-0 shadow-2xs"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+            <span>Report Smoke</span>
+          </button>
         </div>
       </div>
 
-      {/* 2. MAIN TELEMETRY GRID */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Main CPCB AQI Card */}
-        <div className="lg:col-span-7 bg-zinc-900 border border-zinc-800 rounded-xl p-5 sm:p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            {/* Header row */}
-            <div className="flex items-start justify-between gap-4 mb-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight">
-                    {locationName}
-                  </h3>
-                  <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono">
-                    {country}
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  National Air Quality Index (NAQI) & real-time telemetry
-                </p>
-              </div>
-
-              {/* Dominant Pollutant Badge */}
-              <div className="text-right">
-                <span className="text-[11px] text-zinc-400 block">Dominant Pollutant</span>
-                <span className="text-xs font-mono font-bold text-emerald-400 uppercase bg-zinc-950 px-2.5 py-1 rounded border border-zinc-800">
-                  {dominantPollutant}
-                </span>
-              </div>
+      {/* 3. Main Grid (Atmospheric Hero Card + 2-Column Telemetry + Right Rail) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left Column: Atmospheric Hero Card & Telemetry Grid (7 cols) */}
+        <div className="lg:col-span-8 space-y-4">
+          {/* Weather.com Atmospheric Hero Card (Indigo/Slate Gradient) */}
+          <div className="bg-gradient-to-br from-[#181E36] via-[#242C4C] to-[#1A1F36] rounded-2xl p-6 sm:p-7 text-white shadow-md relative overflow-hidden">
+            {/* Condition badge & Dominant Pollutant */}
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-xs text-white border border-white/20">
+                {category.category} Air Quality
+              </span>
+              <span className="text-xs font-mono font-semibold text-emerald-300 bg-black/30 px-2.5 py-1 rounded-md border border-white/10">
+                Primary: {dominantPollutant.toUpperCase()}
+              </span>
             </div>
 
-            {/* Large AQI Number & Category */}
-            <div className="flex flex-wrap items-baseline gap-4 my-4">
-              <div className="flex items-baseline gap-2">
-                <span
-                  className="text-6xl sm:text-7xl font-bold font-mono tabular-nums tracking-tight"
-                  style={{ color: category.color }}
-                >
+            {/* Giant Primary Figure & Condition Description */}
+            <div className="flex flex-wrap items-baseline justify-between gap-4 my-2">
+              <div className="flex items-baseline gap-3">
+                <span className="text-7xl sm:text-8xl font-black font-mono tracking-tighter leading-none">
                   {aqi}
                 </span>
-                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono">
-                  AQI
-                </span>
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold uppercase tracking-widest text-slate-300 font-mono">
+                    CPCB NAQI
+                  </span>
+                  <span className="text-base sm:text-lg font-semibold text-slate-100">
+                    {category.category}
+                  </span>
+                </div>
               </div>
 
-              <div className="flex flex-col">
-                <span
-                  className="text-xl sm:text-2xl font-semibold"
-                  style={{ color: category.color }}
-                >
-                  {category.category}
-                </span>
-                <span className="text-xs text-zinc-400">
-                  US EPA standard: <strong className="text-zinc-200 font-mono">{usEpaAqi} AQI</strong>
+              {/* Weather Condition Icon & Temp */}
+              <div className="text-right">
+                <div className="flex items-center justify-end gap-2">
+                  <Sun className="w-8 h-8 text-amber-400 stroke-[2]" />
+                  <span className="text-3xl font-bold font-mono">{temperature}°C</span>
+                </div>
+                <span className="text-xs text-slate-300 block mt-0.5">
+                  Humidity {humidity}% · Wind {windSpeed} km/h
                 </span>
               </div>
             </div>
 
-            {/* Health Advisory Alert Banner */}
-            <div className={`mt-3 p-3.5 rounded-lg border ${category.bgColor} text-xs flex items-start gap-2.5`}>
-              <ShieldAlert className={`w-4 h-4 shrink-0 mt-0.5 ${category.textColor}`} />
+            {/* Weather.com Style Pipe-Separated Sub-Metrics Bar */}
+            <div className="mt-5 pt-4 border-t border-white/15 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-200">
               <div>
-                <span className="font-semibold block text-zinc-100 mb-0.5">Clinical health advisory:</span>
-                <p className="text-zinc-300 leading-relaxed">{category.healthAdvisory}</p>
+                <span className="text-slate-400">PM2.5: </span>
+                <strong className="text-white font-mono">{pm25} µg/m³</strong>
+              </div>
+              <span className="text-white/30 hidden sm:inline">|</span>
+              <div>
+                <span className="text-slate-400">PM10: </span>
+                <strong className="text-white font-mono">{pm10} µg/m³</strong>
+              </div>
+              <span className="text-white/30 hidden sm:inline">|</span>
+              <div>
+                <span className="text-slate-400">US EPA Equiv: </span>
+                <strong className="text-white font-mono">{usEpaAqi} AQI</strong>
+              </div>
+              <span className="text-white/30 hidden sm:inline">|</span>
+              <div>
+                <span className="text-slate-400">Boundary Layer: </span>
+                <strong className="text-white font-mono">{inversion.currentProfile.mixingHeightMeters}m</strong>
               </div>
             </div>
           </div>
 
-          {/* 3 Immediate Zero-Cost Actions Box (For everyday families) */}
-          <div className="mt-5 pt-4 border-t border-zinc-800">
-            <span className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5 mb-2.5">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              <span>3 immediate zero-cost protective steps for your home:</span>
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-              <div className="p-2.5 bg-zinc-950 border border-zinc-800 rounded-lg">
-                <strong className="text-zinc-200 block mb-0.5">1. Wet towel cracks</strong>
-                <span className="text-zinc-400 text-[11px] leading-tight block">
-                  Hang damp towels at window and door gaps. Traps 30% of coarse dust via moisture diffusion.
-                </span>
+          {/* "Weather & Air Quality Today" 2-Column Telemetry Grid Card */}
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800 mb-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                <Gauge className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                Air Quality & Weather Today in {locationName}
+              </h3>
+              <span className="text-xs text-slate-500 font-mono">Live Sensor Grid</span>
+            </div>
+
+            {/* 2-Column Row-Separated Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 text-xs">
+              {/* Row 1: PM2.5 & PM10 */}
+              <div className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-zinc-800">
+                <span className="text-slate-600 dark:text-zinc-400 font-medium">PM2.5 (Fine Combustion Dust)</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{pm25} µg/m³</span>
               </div>
-              <div className="p-2.5 bg-zinc-950 border border-zinc-800 rounded-lg">
-                <strong className="text-zinc-200 block mb-0.5">2. Wet mopping only</strong>
-                <span className="text-zinc-400 text-[11px] leading-tight block">
-                  Never use dry brooms today. Dry sweeping re-suspends settled toxic particles back into breathing height.
-                </span>
+              <div className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-zinc-800">
+                <span className="text-slate-600 dark:text-zinc-400 font-medium">PM10 (Coarse Roadway Dust)</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{pm10} µg/m³</span>
               </div>
-              <div className="p-2.5 bg-zinc-950 border border-zinc-800 rounded-lg">
-                <strong className="text-zinc-200 block mb-0.5">3. Kitchen fan pre-run</strong>
-                <span className="text-zinc-400 text-[11px] leading-tight block">
-                  Turn kitchen exhaust on 2 minutes before lighting gas stove to prevent indoor NO2 spikes.
-                </span>
+
+              {/* Row 2: NO2 & CO */}
+              <div className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-zinc-800">
+                <span className="text-slate-600 dark:text-zinc-400 font-medium">NO2 (Vehicular Exhaust)</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{no2} µg/m³</span>
+              </div>
+              <div className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-zinc-800">
+                <span className="text-slate-600 dark:text-zinc-400 font-medium">CO (Carbon Monoxide)</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{co} mg/m³</span>
+              </div>
+
+              {/* Row 3: Temperature & Humidity */}
+              <div className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-zinc-800">
+                <span className="text-slate-600 dark:text-zinc-400 font-medium">Ambient Temperature</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{temperature}°C</span>
+              </div>
+              <div className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-zinc-800">
+                <span className="text-slate-600 dark:text-zinc-400 font-medium">Relative Humidity</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{humidity}%</span>
+              </div>
+
+              {/* Row 4: Wind & Planetary Boundary Layer */}
+              <div className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-zinc-800">
+                <span className="text-slate-600 dark:text-zinc-400 font-medium">Wind Velocity</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{windSpeed} km/h</span>
+              </div>
+              <div className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-zinc-800">
+                <span className="text-slate-600 dark:text-zinc-400 font-medium">Boundary Layer Height</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{inversion.currentProfile.mixingHeightMeters} meters</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Criteria Pollutants & Weather Telemetry */}
-        <div className="lg:col-span-5 flex flex-col gap-4">
-          {/* Criteria Pollutants Grid */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 shadow-sm flex-1 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-3">
-              <h4 className="text-xs font-semibold text-zinc-200 flex items-center gap-2">
-                <Gauge className="w-4 h-4 text-zinc-400" />
-                Live criteria pollutants
-              </h4>
-              <span className="text-[11px] text-zinc-400 font-mono">Real-time sensor</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              {/* PM2.5 */}
-              <div className="p-3 bg-zinc-950 border border-zinc-800 rounded-lg">
-                <div className="flex justify-between items-baseline mb-1">
-                  <span className="text-xs font-semibold text-zinc-200">PM2.5 (Fine)</span>
-                  <span className="text-[10px] text-rose-400 font-medium">Deep lungs</span>
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-semibold font-mono tabular-nums text-zinc-100">{pm25}</span>
-                  <span className="text-xs text-zinc-400">µg/m³</span>
-                </div>
-                <div className="mt-1 flex items-center justify-between text-xs">
-                  <span className="text-zinc-500">Sub-index:</span>
-                  <span className="font-mono tabular-nums font-semibold text-zinc-300">{subIndices.pm25}</span>
-                </div>
+        {/* Right Rail Column: Circular NAQI Ring Gauge & Health Cards (4 cols) */}
+        <div className="lg:col-span-4 space-y-4">
+          {/* Weather.com Style Circular Ring Gauge Card */}
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                  Air Quality Index
+                </h3>
+                <span className="text-xs text-slate-400">Scale 0–500</span>
               </div>
 
-              {/* PM10 */}
-              <div className="p-3 bg-zinc-950 border border-zinc-800 rounded-lg">
-                <div className="flex justify-between items-baseline mb-1">
-                  <span className="text-xs font-semibold text-zinc-200">PM10 (Dust)</span>
-                  <span className="text-[10px] text-amber-400 font-medium">Throat/nose</span>
+              {/* Ring Gauge & Status */}
+              <div className="flex items-center gap-4 my-2">
+                <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
+                  <svg className="w-20 h-20 transform -rotate-90">
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r={radius}
+                      stroke="currentColor"
+                      strokeWidth="7"
+                      fill="transparent"
+                      className="text-slate-100 dark:text-zinc-800"
+                    />
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r={radius}
+                      stroke={category.color}
+                      strokeWidth="7"
+                      strokeDasharray={circumference}
+                      strokeDashoffset={strokeDashoffset}
+                      strokeLinecap="round"
+                      fill="transparent"
+                      className="transition-all duration-1000 ease-out"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-xl font-bold font-mono text-slate-900 dark:text-zinc-100">
+                      {aqi}
+                    </span>
+                    <span className="text-[9px] font-mono text-slate-400">AQI</span>
+                  </div>
                 </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-semibold font-mono tabular-nums text-zinc-100">{pm10}</span>
-                  <span className="text-xs text-zinc-400">µg/m³</span>
-                </div>
-                <div className="mt-1 flex items-center justify-between text-xs">
-                  <span className="text-zinc-500">Sub-index:</span>
-                  <span className="font-mono tabular-nums font-semibold text-zinc-300">{subIndices.pm10}</span>
-                </div>
-              </div>
 
-              {/* NO2 */}
-              <div className="p-3 bg-zinc-950 border border-zinc-800 rounded-lg">
-                <div className="flex justify-between items-baseline mb-1">
-                  <span className="text-xs font-semibold text-zinc-200">NO2 (Vehicular)</span>
-                  <span className="text-[10px] text-zinc-400">Exhaust</span>
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-semibold font-mono tabular-nums text-zinc-100">{no2}</span>
-                  <span className="text-xs text-zinc-400">µg/m³</span>
-                </div>
-                <div className="mt-1 flex items-center justify-between text-xs">
-                  <span className="text-zinc-500">Sub-index:</span>
-                  <span className="font-mono tabular-nums font-semibold text-zinc-300">{subIndices.no2}</span>
-                </div>
-              </div>
-
-              {/* CO */}
-              <div className="p-3 bg-zinc-950 border border-zinc-800 rounded-lg">
-                <div className="flex justify-between items-baseline mb-1">
-                  <span className="text-xs font-semibold text-zinc-200">CO (Gas)</span>
-                  <span className="text-[10px] text-zinc-400">Combustion</span>
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-semibold font-mono tabular-nums text-zinc-100">{co}</span>
-                  <span className="text-xs text-zinc-400">mg/m³</span>
-                </div>
-                <div className="mt-1 flex items-center justify-between text-xs">
-                  <span className="text-zinc-500">Sub-index:</span>
-                  <span className="font-mono tabular-nums font-semibold text-zinc-300">{subIndices.co}</span>
+                <div>
+                  <span
+                    className="text-base font-bold block"
+                    style={{ color: category.color }}
+                  >
+                    {category.category}
+                  </span>
+                  <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug">
+                    {category.healthAdvisory}
+                  </p>
                 </div>
               </div>
             </div>
+
+            {/* Doctor Alert Pill */}
+            {isSevereEmergency && (
+              <div className="mt-3 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 flex items-center gap-2 text-xs text-rose-800 dark:text-rose-300">
+                <HeartPulse className="w-4 h-4 text-rose-600 shrink-0" />
+                <span className="font-semibold leading-tight">Pediatric Alert: Keep asthma rescue inhalers warm & near.</span>
+              </div>
+            )}
           </div>
 
-          {/* Atmospheric Meteorology Card */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 shadow-sm flex items-center justify-around text-center">
-            <div>
-              <div className="flex items-center justify-center gap-1 text-zinc-400 text-xs mb-1">
-                <Sun className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Temp</span>
+          {/* 3 Immediate Zero-Cost Steps Card */}
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs">
+            <h3 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider mb-3">
+              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <span>3 Immediate Zero-Cost Steps</span>
+            </h3>
+
+            <div className="space-y-2.5 text-xs">
+              <div className="p-2.5 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800">
+                <strong className="text-slate-900 dark:text-zinc-200 block mb-0.5">1. Wet towel window seals</strong>
+                <p className="text-slate-600 dark:text-zinc-400 text-[11px] leading-tight">
+                  Place rolled damp cotton towels on window and door gaps. Traps 30% of coarse dust before entering.
+                </p>
               </div>
-              <span className="text-lg font-semibold font-mono tabular-nums text-zinc-100">{temperature}°C</span>
-            </div>
 
-            <div className="h-8 w-px bg-zinc-800" />
-
-            <div>
-              <div className="flex items-center justify-center gap-1 text-zinc-400 text-xs mb-1">
-                <Droplets className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Humidity</span>
+              <div className="p-2.5 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800">
+                <strong className="text-slate-900 dark:text-zinc-200 block mb-0.5">2. Wet mopping only</strong>
+                <p className="text-slate-600 dark:text-zinc-400 text-[11px] leading-tight">
+                  Never use dry brooms today. Dry sweeping kicks toxic settled fine particulates back into child breathing height.
+                </p>
               </div>
-              <span className="text-lg font-semibold font-mono tabular-nums text-zinc-100">{humidity}%</span>
-            </div>
 
-            <div className="h-8 w-px bg-zinc-800" />
-
-            <div>
-              <div className="flex items-center justify-center gap-1 text-zinc-400 text-xs mb-1">
-                <Wind className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Wind</span>
+              <div className="p-2.5 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800">
+                <strong className="text-slate-900 dark:text-zinc-200 block mb-0.5">3. 2-Min pre-ignition kitchen fan</strong>
+                <p className="text-slate-600 dark:text-zinc-400 text-[11px] leading-tight">
+                  Turn kitchen exhaust on 2 minutes before lighting gas stove to prevent indoor NO2 spikes.
+                </p>
               </div>
-              <span className="text-lg font-semibold font-mono tabular-nums text-zinc-100">{windSpeed} km/h</span>
             </div>
           </div>
         </div>
