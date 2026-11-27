@@ -1,0 +1,12 @@
+---
+description: Anti-AI Writing, Natural Tone, and BLUF Communication
+globs: ["**/*.md", "src/**/*.{ts,tsx}"]
+alwaysApply: true
+---
+
+# Anti-AI Writing & Natural Communication
+
+1. **Banned Clichés:** Strip out *"delve", "testament", "tapestry", "seamless", "cutting-edge", "game-changer", "revolutionary", "pivotal"*.
+2. **BLUF Principle:** State the core finding or bottom line in the first sentence.
+3. **Human Engineer Tone:** Write technical explanations, README descriptions, and UI copy with crisp, practical precision.
+4. **Active Voice:** Prefer active voice and clear subject-verb structures over passive academic prose.

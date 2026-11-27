@@ -1,0 +1,13 @@
+---
+description: Clean Architecture, SRP, and Ponytail Principles
+globs: ["src/**/*.{ts,tsx}"]
+alwaysApply: true
+---
+
+# Clean Architecture Standards
+
+1. **Single Responsibility:** Each module, component, and function must do one thing with high cohesion.
+2. **Pure Domain Logic:** All calculation utilities (`src/utils/`) must be pure, deterministic functions with zero side effects.
+3. **Guard Clauses:** Exit early with guard clauses. Max nesting depth is 2 levels.
+4. **Zero Speculative Abstractions:** Implement only what the current feature requires (YAGNI).
+5. **No Magic Numbers:** Extract physics thresholds, Air Quality breakpoints, and minute ventilation constants into named constants.

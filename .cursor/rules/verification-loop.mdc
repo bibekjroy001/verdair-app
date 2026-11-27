@@ -1,0 +1,12 @@
+---
+description: Deterministic Verification and Autonomous Self-Healing
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# Deterministic Verification Pipeline
+
+1. **Mandatory Check:** Every code change must be verified by running `npm.cmd run verify`.
+2. **Zero Tolerances:** Zero TypeScript compilation errors (`tsc -b`), zero failing unit tests (`vitest run`).
+3. **Self-Healing Loop:** If a test fails or TypeScript complains, analyze the terminal output and fix the root cause immediately without waiting for user intervention.
+4. **Test Maintenance:** Any new feature, branch, or edge case must be accompanied by an assert-based unit test in `src/tests/`.
