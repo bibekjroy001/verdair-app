@@ -24,34 +24,34 @@ const PERSONAS: PersonaInfo[] = [
   {
     id: 'INFANT_TODDLER',
     title: 'Infant / Toddler',
-    badge: 'Developing Respiratory System',
+    badge: 'Developing lungs',
     icon: Baby,
     description: 'Immature airway branching, higher metabolic rate, breathes 2.8x more air volume per kg body weight.',
-    vulnerabilityFactor: 'Extreme (Alveolar formation vulnerable to permanent damage)',
-    criticalMasking: 'No adult N95s (suffocation risk). Sealed HEPA stroller enclosure only.',
+    vulnerabilityFactor: 'Extreme (Alveolar tissue vulnerable to fine particulate damage)',
+    criticalMasking: 'No adult N95 respirators (suffocation risk). Sealed HEPA stroller enclosure only.',
   },
   {
     id: 'ASTHMATIC',
     title: 'Asthmatic / Reactive',
-    badge: 'High Bronchial Reactivity',
+    badge: 'Bronchial reactivity',
     icon: HeartPulse,
     description: 'Cold smog and sub-micron particulates induce severe bronchoconstriction and epithelial irritation.',
     vulnerabilityFactor: 'Severe (Elevated acute asthma attack risk)',
-    criticalMasking: 'Tight-fitting N95 with warm inhaler kept in chest pocket.',
+    criticalMasking: 'Tight-fitting N95 with rescue inhaler kept warm in chest pocket.',
   },
   {
     id: 'COMMUTER',
     title: 'Daily Commuter',
-    badge: 'High Transit Exposure',
+    badge: 'Transit exposure',
     icon: Bike,
     description: 'Exposed to tailpipe ultra-fines, resuspended roadway tire dust, and traffic exhaust plumes.',
     vulnerabilityFactor: 'High (Elevated cardiovascular endothelial stress)',
-    criticalMasking: 'Dual-strap NIOSH N95 + vehicle AC strictly on RECIRCULATION.',
+    criticalMasking: 'Dual-strap NIOSH N95 + vehicle ventilation strictly on RECIRCULATION.',
   },
   {
     id: 'SENIOR',
     title: 'Senior Citizen (65+)',
-    badge: 'Cardio-Vascular Fragility',
+    badge: 'Cardiovascular risk',
     icon: UserCheck,
     description: 'Reduced mucociliary clearance, arterial stiffness, heightened stroke & ischemia susceptibility.',
     vulnerabilityFactor: 'High (Systemic vascular inflammation)',
@@ -70,33 +70,33 @@ export const FamilyScheduler: React.FC<FamilySchedulerProps> = ({
       case 'INFANT_TODDLER':
         return [
           {
-            time: '06:00 - 10:30 AM',
+            time: '06:00 - 10:30',
             status: 'CRITICAL_AVOID',
-            action: 'Complete Indoor Quarantine',
+            action: 'Complete indoor containment',
             details: 'Ground thermal trap locks toxic surface layer. Keep nursery windows latched, air purifier on continuous medium.',
           },
           {
-            time: '10:30 - 12:45 PM',
+            time: '10:30 - 12:45',
             status: 'CAUTION',
-            action: 'Quiet Indoor Play',
+            action: 'Quiet indoor activity',
             details: 'Atmospheric boundary layer begins solar ascent. Maintain sealed indoor environment; run kitchen exhaust before cooking lunch.',
           },
           {
-            time: '12:45 - 15:15 PM',
+            time: '12:45 - 15:15',
             status: 'OPTIMAL',
-            action: 'Solar Convective Window (Safe Errand Window)',
+            action: 'Solar convective window (safe errand window)',
             details: 'Peak convective mixing dilutes surface toxins by ~400%. If pediatric clinic visits or travel is required, schedule strictly now.',
           },
           {
-            time: '15:15 - 18:00 PM',
+            time: '15:15 - 18:00',
             status: 'CAUTION',
-            action: 'Return Indoors & Pre-Seal Sanctuary',
+            action: 'Return indoors & pre-seal room',
             details: 'Sun angle declines; boundary layer depth begins evening contraction. Wet mop nursery floors with damp microfiber cloth.',
           },
           {
             time: '18:00 - Night',
             status: 'AVOID',
-            action: 'Bedtime Air Sanctuary',
+            action: 'Bedtime air sanctuary',
             details: 'Corsi-Rosenthal DIY air box or HEPA unit positioned 1.5m away from crib. Draft stop placed under bedroom door.',
           },
         ];
@@ -104,33 +104,33 @@ export const FamilyScheduler: React.FC<FamilySchedulerProps> = ({
       case 'ASTHMATIC':
         return [
           {
-            time: '06:00 - 10:30 AM',
+            time: '06:00 - 10:30',
             status: 'CRITICAL_AVOID',
-            action: 'Zero Outdoor Cardio / Morning Jog Cancelled',
+            action: 'Cancel outdoor cardio',
             details: 'High humidity + ground thermal trap = toxic acid aerosol accumulation. High risk of morning bronchospasm.',
           },
           {
-            time: '08:30 - 10:30 AM',
+            time: '08:30 - 10:30',
             status: 'AVOID',
-            action: 'Transit with N95 + Warm Rescue Inhaler',
+            action: 'Transit with N95 + warm rescue inhaler',
             details: 'If commuting is mandatory, wear tight N95. Keep Salbutamol warm next to body heat (cold inhaler canister reduces drug delivery).',
           },
           {
-            time: '12:45 - 15:15 PM',
+            time: '12:45 - 15:15',
             status: 'OPTIMAL',
-            action: 'Solar Convective Window (Safest Movement)',
+            action: 'Solar convective window (safest movement)',
             details: 'Deepest boundary layer of the day (>1,200m). Ideal time for doctor visits, grocery runs, or moving between buildings.',
           },
           {
-            time: '17:30 - 21:00 PM',
+            time: '17:30 - 21:00',
             status: 'AVOID',
-            action: 'Evening Traffic Trap Containment',
+            action: 'Evening traffic trap containment',
             details: 'Vehicle exhaust descends under cooling evening atmosphere. Keep windows sealed, pre-ignite kitchen exhaust when preparing dinner.',
           },
           {
             time: '21:00 - Night',
             status: 'CAUTION',
-            action: 'Airway Protective Sleep',
+            action: 'Airway protective sleep',
             details: 'Saline nasal rinse before sleep to clear trapped particulates from nasal turbinates. Purifier on low continuous.',
           },
         ];
@@ -138,27 +138,27 @@ export const FamilyScheduler: React.FC<FamilySchedulerProps> = ({
       case 'COMMUTER':
         return [
           {
-            time: '07:30 - 09:30 AM',
+            time: '07:30 - 09:30',
             status: 'CRITICAL_AVOID',
-            action: 'Morning Rush Hour Inversion Hazard',
+            action: 'Morning rush hour inversion hazard',
             details: 'Dense tailpipe emissions trapped beneath cold ground pool. If riding two-wheeler or walking, N95 mask is non-negotiable. In cars: Air Recirculation ON.',
           },
           {
-            time: '12:45 - 15:15 PM',
+            time: '12:45 - 15:15',
             status: 'OPTIMAL',
-            action: 'Solar Convective Window (Rescheduled Commute)',
+            action: 'Solar convective window (rescheduled commute)',
             details: 'Best time for inter-office travel, client meetings, or field visits. Solar mixing provides maximum atmospheric dilution.',
           },
           {
-            time: '17:30 - 20:30 PM',
+            time: '17:30 - 20:30',
             status: 'AVOID',
-            action: 'Evening Commute Defense',
+            action: 'Evening commute defense',
             details: 'Evening inversion begins capturing diesel and particulate exhaust. Avoid walking next to arterial road curbs (tailpipe breathing zone).',
           },
           {
             time: '20:30 - Night',
             status: 'OPTIMAL',
-            action: 'Personal Decontamination',
+            action: 'Personal decontamination',
             details: 'Remove outer commute clothing immediately upon entering home. Wash face and eyes with fresh water; activate indoor air filter.',
           },
         ];
@@ -166,27 +166,27 @@ export const FamilyScheduler: React.FC<FamilySchedulerProps> = ({
       default: // SENIOR or HEALTHY_ADULT
         return [
           {
-            time: '06:00 - 10:30 AM',
+            time: '06:00 - 10:30',
             status: 'CRITICAL_AVOID',
-            action: 'Morning Garden Walk Cancelled',
+            action: 'Cancel morning outdoor walk',
             details: 'Cold stagnant morning air triggers pulmonary vasoconstriction and arterial spike. Stay indoors in warm, filtered air.',
           },
           {
-            time: '12:45 - 15:15 PM',
+            time: '12:45 - 15:15',
             status: 'OPTIMAL',
-            action: 'Solar Convective Sunlight & Movement',
+            action: 'Solar convective sunlight & movement',
             details: 'Warmest solar convective window. If outdoor movement or sun exposure is needed, this is the scientifically safest period.',
           },
           {
-            time: '16:00 - 19:00 PM',
+            time: '16:00 - 19:00',
             status: 'CAUTION',
-            action: 'Indoor Relaxation & Hydration',
+            action: 'Indoor relaxation & hydration',
             details: 'Close drafty balcony doors. Stay well-hydrated to support mucosal clearance of any inhaled dust.',
           },
           {
             time: '19:00 - Night',
             status: 'OPTIMAL',
-            action: 'Nighttime Respiratory Shield',
+            action: 'Nighttime respiratory shield',
             details: 'Run bedroom air purifier continuously. Avoid burning incense, coils, or candles indoors.',
           },
         ];
@@ -196,32 +196,32 @@ export const FamilyScheduler: React.FC<FamilySchedulerProps> = ({
   const schedule = getPersonaSchedule(selectedPersona);
 
   return (
-    <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 sm:p-6 shadow-sm">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
         <div>
           <div className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-cyan-400" />
-            <h3 className="text-lg font-bold text-white tracking-tight">
-              Persona-Tailored Diurnal Smog Routine
+            <Shield className="w-5 h-5 text-zinc-300" />
+            <h3 className="text-base sm:text-lg font-bold text-zinc-100 tracking-tight">
+              Persona-tailored diurnal exposure schedule
             </h3>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Hour-by-hour exposure schedule engineered to avoid ground thermal traps and utilize solar convective venting
+          <p className="text-xs text-zinc-400 mt-1">
+            Hour-by-hour exposure schedule aligned with ground thermal traps and solar convective venting
           </p>
         </div>
 
         <button
           onClick={() => onAskAiForPlan(selectedPersona)}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-lg transition shadow-md shadow-cyan-500/20"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-100 hover:bg-white text-zinc-900 font-medium text-xs rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Generate AI Action Brief</span>
+          <span>Generate action brief</span>
         </button>
       </div>
 
       {/* Persona Selection Tabs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 my-5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 my-5">
         {PERSONAS.map((p) => {
           const Icon = p.icon;
           const isSelected = selectedPersona === p.id;
@@ -229,33 +229,33 @@ export const FamilyScheduler: React.FC<FamilySchedulerProps> = ({
             <button
               key={p.id}
               onClick={() => setSelectedPersona(p.id)}
-              className={`p-3 rounded-xl border text-left transition flex flex-col justify-between ${
+              className={`p-3.5 rounded-xl border text-left transition-colors flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                 isSelected
-                  ? 'bg-cyan-950/60 border-cyan-500/80 text-white shadow-md shadow-cyan-500/10'
-                  : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                  ? 'bg-zinc-800 border-zinc-600 text-zinc-100 shadow-sm'
+                  : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
-                <Icon className={`w-5 h-5 ${isSelected ? 'text-cyan-400' : 'text-slate-500'}`} />
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-300 font-mono">
+                <Icon className={`w-5 h-5 ${isSelected ? 'text-emerald-400' : 'text-zinc-500'}`} />
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 font-mono">
                   {p.id === 'INFANT_TODDLER' ? '0-4 yrs' : p.id === 'ASTHMATIC' ? 'Airway' : p.id === 'COMMUTER' ? 'Road' : '65+ yrs'}
                 </span>
               </div>
-              <span className="text-xs font-bold block text-slate-100">{p.title}</span>
-              <span className="text-[10px] text-slate-400 truncate mt-0.5">{p.badge}</span>
+              <span className="text-xs font-semibold block text-zinc-100">{p.title}</span>
+              <span className="text-[11px] text-zinc-400 truncate mt-0.5">{p.badge}</span>
             </button>
           );
         })}
       </div>
 
       {/* Selected Persona Summary Pill */}
-      <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/80 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+      <div className="p-4 rounded-lg bg-zinc-950 border border-zinc-800 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
         <div>
-          <span className="font-semibold text-slate-200">{activeInfo.description}</span>
-          <div className="flex items-center gap-2 mt-1 text-slate-400 text-[11px]">
+          <span className="font-medium text-zinc-200">{activeInfo.description}</span>
+          <div className="flex flex-wrap items-center gap-2 mt-1.5 text-zinc-400 text-xs">
             <span>Vulnerability: <strong className="text-rose-400">{activeInfo.vulnerabilityFactor}</strong></span>
             <span>•</span>
-            <span>Masking Protocol: <strong className="text-cyan-300">{activeInfo.criticalMasking}</strong></span>
+            <span>Masking protocol: <strong className="text-zinc-200">{activeInfo.criticalMasking}</strong></span>
           </div>
         </div>
       </div>
@@ -263,36 +263,42 @@ export const FamilyScheduler: React.FC<FamilySchedulerProps> = ({
       {/* Hourly Schedule Timeline Cards */}
       <div className="space-y-3">
         {schedule.map((item, index) => {
-          let badgeStyle = 'bg-slate-800 text-slate-300 border-slate-700';
-          let borderAccent = 'border-l-slate-600';
+          let badgeStyle = 'bg-zinc-800 text-zinc-300 border-zinc-700';
+          let borderAccent = 'border-l-zinc-700';
 
           if (item.status === 'CRITICAL_AVOID') {
-            badgeStyle = 'bg-rose-950/80 text-rose-300 border-rose-700/60';
+            badgeStyle = 'bg-rose-950/60 text-rose-300 border-rose-800/60';
             borderAccent = 'border-l-rose-500';
           } else if (item.status === 'OPTIMAL') {
-            badgeStyle = 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60';
+            badgeStyle = 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60';
             borderAccent = 'border-l-emerald-400';
           } else if (item.status === 'CAUTION') {
-            badgeStyle = 'bg-amber-950/80 text-amber-300 border-amber-700/60';
+            badgeStyle = 'bg-amber-950/60 text-amber-300 border-amber-800/60';
             borderAccent = 'border-l-amber-400';
           }
 
           return (
             <div
               key={index}
-              className={`p-3.5 bg-slate-950/60 border border-slate-800 rounded-xl border-l-4 ${borderAccent} flex flex-col sm:flex-row sm:items-start justify-between gap-3`}
+              className={`p-4 bg-zinc-950 border border-zinc-800 rounded-lg border-l-2 ${borderAccent} flex flex-col sm:flex-row sm:items-start justify-between gap-3`}
             >
               <div className="flex items-start gap-3">
-                <Clock className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" />
+                <Clock className="w-4 h-4 text-zinc-500 mt-0.5 shrink-0" />
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span className="font-mono text-xs font-bold text-slate-200">{item.time}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${badgeStyle}`}>
-                      {item.status.replace('_', ' ')}
+                    <span className="font-mono tabular-nums text-xs font-semibold text-zinc-200">{item.time}</span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-medium border ${badgeStyle}`}>
+                      {item.status === 'CRITICAL_AVOID'
+                        ? 'Avoid — thermal trap'
+                        : item.status === 'OPTIMAL'
+                        ? 'Optimal window'
+                        : item.status === 'CAUTION'
+                        ? 'Caution'
+                        : 'Avoid'}
                     </span>
                   </div>
-                  <h4 className="text-xs font-bold text-white mb-0.5">{item.action}</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed">{item.details}</p>
+                  <h4 className="text-xs font-semibold text-zinc-100 mb-0.5">{item.action}</h4>
+                  <p className="text-xs text-zinc-400 leading-relaxed">{item.details}</p>
                 </div>
               </div>
             </div>
