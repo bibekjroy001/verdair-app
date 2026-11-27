@@ -37,3 +37,6 @@ Thumbs.db
 *.sln
 *.sw?
 .vite/
+.vercel/
+
+.vercel
