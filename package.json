@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "type-check": "tsc --noEmit",
+    "verify": "tsc -b && vitest run",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "oxlint",
@@ -15,7 +17,8 @@
     "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.82.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^8.0.0",

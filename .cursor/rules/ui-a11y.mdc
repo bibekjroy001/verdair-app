@@ -1,0 +1,13 @@
+---
+description: Design System and WCAG 2.1 AAA Accessibility Guardrails
+globs: ["src/components/**/*.{tsx,jsx}", "src/App.tsx"]
+alwaysApply: true
+---
+
+# UI/UX & WCAG Accessibility Standards
+
+1. **Semantic Elements:** Use `<button>`, `<header>`, `<main>`, `<nav>`, `<section>`, `<article>`. No click handlers on `<div>` or `<span>`.
+2. **Keyboard Traversal:** Ensure visible, high-contrast focus rings (`focus-visible:ring-2 focus-visible:ring-emerald-500`) on all interactive controls.
+3. **Screen Reader Live Streaming:** Dynamic AI generation streams and live AQI updates must have `aria-live="polite"`.
+4. **Contrast Requirements:** Minimum 4.5:1 text contrast ratio across both light and dark modes.
+5. **Icon Labeling:** Icon-only buttons must have `aria-label` attributes.

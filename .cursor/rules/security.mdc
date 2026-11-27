@@ -1,0 +1,13 @@
+---
+description: Application Security, Prompt Injection & Defense-in-Depth
+globs: ["src/**/*.{ts,tsx}", "**/*.{js,ts}"]
+alwaysApply: true
+---
+
+# Security & Defense-in-Depth Standards
+
+1. **Zero Secret Leakage:** Never hardcode API keys or secrets in source files or git history.
+2. **Runtime Schema Validation:** Parse and validate all external API and user-submitted data with strict schemas.
+3. **Prompt Injection Mitigation:** Sanitize all user inputs before forwarding to LLM endpoints using `sanitizeUserInput()`.
+4. **Neutralize Delimiters:** Strip or escape markdown/ChatML formatting tags (`<system>`, `[INST]`, ````json`) in raw user inputs.
+5. **Safe Rendering:** Never use raw `dangerouslySetInnerHTML`.
