@@ -75,7 +75,7 @@ export function App() {
   };
 
   return (
-    <div className={`min-h-screen ${isDarkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-900 text-slate-100'} flex flex-col`}>
+    <div className={`min-h-screen ${isDarkMode ? 'bg-zinc-950 text-zinc-100' : 'bg-zinc-900 text-zinc-100'} flex flex-col font-sans selection:bg-emerald-500/20 selection:text-emerald-300`}>
       {/* Navigation & Header */}
       <Navbar
         currentLocation={currentLocation}
@@ -97,67 +97,67 @@ export function App() {
         />
 
         {/* Tab Navigation Ribbon */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-800">
+        <nav aria-label="Feature navigation" className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-zinc-800/80">
           <button
             onClick={() => setActiveTab('inversion')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
               activeTab === 'inversion'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                ? 'bg-zinc-800 text-zinc-100 border border-zinc-700'
+                : 'bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
             }`}
           >
-            <Layers className="w-4 h-4" />
-            <span>Atmospheric Inversion Radar</span>
+            <Layers className="w-4 h-4 text-zinc-400" />
+            <span>Atmospheric inversion</span>
           </button>
 
           <button
             onClick={() => setActiveTab('scheduler')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
               activeTab === 'scheduler'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                ? 'bg-zinc-800 text-zinc-100 border border-zinc-700'
+                : 'bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
             }`}
           >
-            <Calendar className="w-4 h-4" />
-            <span>Persona Smog Routine</span>
+            <Calendar className="w-4 h-4 text-zinc-400" />
+            <span>Exposure routine</span>
           </button>
 
           <button
             onClick={() => setActiveTab('indoor')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
               activeTab === 'indoor'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                ? 'bg-zinc-800 text-zinc-100 border border-zinc-700'
+                : 'bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
             }`}
           >
-            <Box className="w-4 h-4" />
-            <span>Indoor Shield & Corsi-Rosenthal</span>
+            <Box className="w-4 h-4 text-zinc-400" />
+            <span>Indoor shield lab</span>
           </button>
 
           <button
             onClick={() => setActiveTab('impact')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
               activeTab === 'impact'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                ? 'bg-zinc-800 text-zinc-100 border border-zinc-700'
+                : 'bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
             }`}
           >
-            <Activity className="w-4 h-4" />
-            <span>Bio-Dosimetry & Impact</span>
+            <Activity className="w-4 h-4 text-zinc-400" />
+            <span>Dosimetry & impact</span>
           </button>
 
           <button
             onClick={() => setActiveTab('copilot')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
               activeTab === 'copilot'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                ? 'bg-zinc-800 text-zinc-100 border border-zinc-700'
+                : 'bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
             }`}
           >
-            <Bot className="w-4 h-4" />
-            <span>AeroGuard AI Co-Pilot</span>
+            <Bot className="w-4 h-4 text-zinc-400" />
+            <span>AI co-pilot</span>
           </button>
-        </div>
+        </nav>
 
         {/* Tab Content Panes */}
         <div>
@@ -199,20 +199,20 @@ export function App() {
       />
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-slate-800 bg-slate-950/90 py-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer className="mt-auto border-t border-zinc-800/80 bg-zinc-950 py-6 text-xs text-zinc-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-300 font-mono">AeroGuard AI</span>
+            <span className="font-semibold text-zinc-300 font-mono">AeroGuard AI</span>
             <span>•</span>
-            <span>Urban Air Quality & Inversion Defense MVP</span>
+            <span>Atmospheric boundary layer defense & bio-dosimetry</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
-            <span>CPCB National Air Quality Index (NAQI) Standard</span>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400">
+            <span>CPCB National Air Quality Index standard</span>
             <span>•</span>
-            <span>Open-Meteo Keyless Telemetry</span>
+            <span>Open-Meteo telemetry</span>
             <span>•</span>
-            <span>Corsi-Rosenthal Foundation Physics</span>
+            <span>Corsi-Rosenthal filtration model</span>
           </div>
         </div>
       </footer>

@@ -37,9 +37,9 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
     {
       id: 'welcome',
       sender: 'assistant',
-      text: `Hello! I am **AeroGuard AI**, your atmospheric boundary layer and clinical smog co-pilot for **${locationName}**.\n\nCurrent CPCB AQI is **${aqiData.aqi} (${aqiData.category.category})** with dominant toxicant **${aqiData.dominantPollutant.toUpperCase()}**.\n\nAsk me anything regarding commute timing, pediatric masking, or building a DIY Corsi-Rosenthal clean air box.`,
+      text: `Hello! I am AeroGuard AI, your atmospheric boundary layer and clinical smog co-pilot for ${locationName}.\n\nCurrent CPCB AQI is ${aqiData.aqi} (${aqiData.category.category}) with dominant toxicant ${aqiData.dominantPollutant.toUpperCase()}.\n\nAsk me regarding commute timing, pediatric masking, or building a DIY Corsi-Rosenthal clean air box.`,
       structuredGuidance: {
-        safeTravelWindow: '12:45 PM - 15:15 PM (Solar Convective Window)',
+        safeTravelWindow: '12:45 - 15:15 (Solar convective window)',
         ventilationProtocol: 'Pre-ignition kitchen exhaust; keep morning traps sealed',
         clinicalMaskingRx: 'NIOSH N95 with dual overhead straps',
         emergencyThreshold: 'AQI > 300: Immediate indoor containment',
@@ -108,41 +108,41 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
   };
 
   return (
-    <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col h-[650px]">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 sm:p-6 shadow-sm flex flex-col h-[650px]">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-teal-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-cyan-500/20">
-            <Bot className="w-5 h-5 stroke-[2.2]" />
+          <div className="w-8 h-8 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-200">
+            <Bot className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-white tracking-tight">
-                AeroGuard AI Assistant & Inversion Co-Pilot
+              <h3 className="text-base font-semibold text-zinc-100 tracking-tight">
+                AeroGuard AI co-pilot
               </h3>
-              <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-cyan-950 text-cyan-300 border border-cyan-800 font-mono">
-                Multi-Model
+              <span className="text-[10px] px-2 py-0.5 rounded font-mono bg-zinc-800 text-zinc-300 border border-zinc-700">
+                Multi-model
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
-              Interactive clinical environmental health and diurnal boundary layer reasoning
+            <p className="text-xs text-zinc-400">
+              Interactive environmental health and diurnal boundary layer reasoning
             </p>
           </div>
         </div>
 
         {/* Persona quick select for chat */}
-        <div className="flex items-center gap-1.5 text-xs">
-          <span className="text-slate-400 text-[11px]">Persona Context:</span>
+        <div className="flex items-center gap-2 text-xs">
+          <span className="text-zinc-400">Persona:</span>
           <select
             value={selectedPersona}
             onChange={(e) => setSelectedPersona(e.target.value as VulnerabilityPersona)}
-            className="py-1 px-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-cyan-500 cursor-pointer"
+            className="py-1 px-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer"
           >
-            <option value="HEALTHY_ADULT">Healthy Adult</option>
-            <option value="INFANT_TODDLER">Infant / Toddler</option>
-            <option value="ASTHMATIC">Asthmatic Profile</option>
-            <option value="COMMUTER">Daily Commuter</option>
-            <option value="SENIOR">Senior Citizen (65+)</option>
+            <option value="HEALTHY_ADULT">Healthy adult</option>
+            <option value="INFANT_TODDLER">Infant / toddler</option>
+            <option value="ASTHMATIC">Asthmatic profile</option>
+            <option value="COMMUTER">Daily commuter</option>
+            <option value="SENIOR">Senior citizen (65+)</option>
           </select>
         </div>
       </div>
@@ -155,16 +155,16 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
             className={`flex gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             {msg.sender === 'assistant' && (
-              <div className="w-7 h-7 rounded-lg bg-cyan-950 border border-cyan-800 flex items-center justify-center text-cyan-400 shrink-0 mt-1">
+              <div className="w-7 h-7 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0 mt-1">
                 <Bot className="w-4 h-4" />
               </div>
             )}
 
             <div
-              className={`max-w-[85%] rounded-2xl p-4 text-xs leading-relaxed ${
+              className={`max-w-[85%] rounded-xl p-4 text-xs leading-relaxed ${
                 msg.sender === 'user'
-                  ? 'bg-cyan-600 text-white rounded-tr-none'
-                  : 'bg-slate-950/80 border border-slate-800 text-slate-200 rounded-tl-none space-y-3'
+                  ? 'bg-zinc-800 text-zinc-100 rounded-tr-none border border-zinc-700/80'
+                  : 'bg-zinc-950 border border-zinc-800 text-zinc-200 rounded-tl-none space-y-3'
               }`}
             >
               {/* Message body */}
@@ -174,38 +174,38 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
 
               {/* Structured Guidance Badges */}
               {msg.structuredGuidance && (
-                <div className="mt-3 pt-3 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                  <div className="p-2 rounded bg-slate-900 border border-slate-800">
-                    <span className="text-cyan-400 font-semibold block">☀️ Safe Transit Window:</span>
-                    <span className="text-slate-300">{msg.structuredGuidance.safeTravelWindow}</span>
+                <div className="mt-3 pt-3 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className="p-2.5 rounded bg-zinc-900 border border-zinc-800">
+                    <span className="text-emerald-400 font-medium block">Safe transit window:</span>
+                    <span className="text-zinc-300">{msg.structuredGuidance.safeTravelWindow}</span>
                   </div>
-                  <div className="p-2 rounded bg-slate-900 border border-slate-800">
-                    <span className="text-emerald-400 font-semibold block">😷 Masking Rx:</span>
-                    <span className="text-slate-300">{msg.structuredGuidance.clinicalMaskingRx}</span>
+                  <div className="p-2.5 rounded bg-zinc-900 border border-zinc-800">
+                    <span className="text-zinc-200 font-medium block">Masking protocol:</span>
+                    <span className="text-zinc-300">{msg.structuredGuidance.clinicalMaskingRx}</span>
                   </div>
                 </div>
               )}
 
               {/* Message footer */}
-              <div className="flex items-center justify-between pt-1 text-[10px] text-slate-400 border-t border-slate-800/60 mt-2">
-                <span className="font-mono">{msg.timestamp}</span>
+              <div className="flex items-center justify-between pt-1 text-[11px] text-zinc-500 border-t border-zinc-800/60 mt-2">
+                <span className="font-mono tabular-nums">{msg.timestamp}</span>
                 {msg.sender === 'assistant' && (
                   <div className="flex items-center gap-2">
                     {msg.modelUsed && (
-                      <span className="flex items-center gap-1 font-mono text-cyan-400/80">
+                      <span className="flex items-center gap-1 font-mono text-zinc-400">
                         <Cpu className="w-3 h-3" />
                         {msg.modelUsed}
                       </span>
                     )}
                     <button
                       onClick={() => copyToClipboard(msg.text, msg.id)}
-                      className="p-1 hover:text-slate-200 transition"
+                      className="p-1 hover:text-zinc-200 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500"
                       title="Copy response"
                     >
                       {copiedId === msg.id ? (
-                        <Check className="w-3 h-3 text-emerald-400" />
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
                       ) : (
-                        <Copy className="w-3 h-3" />
+                        <Copy className="w-3.5 h-3.5" />
                       )}
                     </button>
                   </div>
@@ -214,7 +214,7 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
             </div>
 
             {msg.sender === 'user' && (
-              <div className="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0 mt-1">
+              <div className="w-7 h-7 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0 mt-1">
                 <User className="w-4 h-4" />
               </div>
             )}
@@ -223,11 +223,11 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
 
         {isLoading && (
           <div className="flex gap-3 justify-start">
-            <div className="w-7 h-7 rounded-lg bg-cyan-950 border border-cyan-800 flex items-center justify-center text-cyan-400 shrink-0 mt-1">
+            <div className="w-7 h-7 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0 mt-1">
               <Bot className="w-4 h-4" />
             </div>
-            <div className="bg-slate-950 border border-slate-800 rounded-2xl rounded-tl-none p-3.5 text-xs text-slate-400 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-cyan-400 animate-spin" />
+            <div className="bg-zinc-950 border border-zinc-800 rounded-xl rounded-tl-none p-3.5 text-xs text-zinc-400 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-emerald-400" />
               <span>Analyzing boundary layer kinetics & calculating clinical bio-dose...</span>
             </div>
           </div>
@@ -235,14 +235,14 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
       </div>
 
       {/* Quick Prompt Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 text-[11px] no-scrollbar">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 text-xs no-scrollbar">
         {QUICK_PROMPT_CHIPS.map((chip, idx) => (
           <button
             key={idx}
             type="button"
             onClick={() => handleSendMessage(chip)}
             disabled={isLoading}
-            className="shrink-0 px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-slate-300 hover:border-cyan-500/50 hover:text-cyan-300 transition"
+            className="shrink-0 px-2.5 py-1 rounded-md bg-zinc-950 border border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             {chip}
           </button>
@@ -255,7 +255,7 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
           e.preventDefault();
           handleSendMessage();
         }}
-        className="mt-2 flex items-center gap-2 pt-2 border-t border-slate-800"
+        className="mt-2 flex items-center gap-2 pt-2 border-t border-zinc-800"
       >
         <input
           type="text"
@@ -263,12 +263,12 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
           onChange={(e) => setInputPrompt(e.target.value)}
           placeholder={`Ask AeroGuard AI about ${locationName}'s smog conditions...`}
           disabled={isLoading}
-          className="flex-1 px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+          className="flex-1 px-3.5 py-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         />
         <button
           type="submit"
           disabled={isLoading || !inputPrompt.trim()}
-          className="p-2.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-bold rounded-xl transition shadow-md shadow-cyan-500/20"
+          className="p-2.5 bg-zinc-100 hover:bg-white disabled:opacity-40 text-zinc-900 font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
           <Send className="w-4 h-4" />
         </button>
