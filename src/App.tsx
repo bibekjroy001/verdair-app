@@ -33,6 +33,7 @@ export function App() {
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'inversion' | 'scheduler' | 'indoor' | 'impact' | 'copilot'>('inversion');
+  const [sharedPersona, setSharedPersona] = useState<VulnerabilityPersona>('INFANT_TODDLER');
 
   const loadData = useCallback(async (preset: LocationPreset, forceRefresh: boolean = false) => {
     setIsRefreshing(true);
@@ -97,7 +98,7 @@ export function App() {
         />
 
         {/* Tab Navigation Ribbon */}
-        <nav aria-label="Feature navigation" className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-zinc-800/80">
+        <nav aria-label="Feature navigation" className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 border-b border-zinc-800/80">
           <button
             onClick={() => setActiveTab('inversion')}
             className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
@@ -107,7 +108,7 @@ export function App() {
             }`}
           >
             <Layers className="w-4 h-4 text-zinc-400" />
-            <span>Atmospheric inversion</span>
+            <span>Smog & Inversion Radar</span>
           </button>
 
           <button
@@ -119,7 +120,7 @@ export function App() {
             }`}
           >
             <Calendar className="w-4 h-4 text-zinc-400" />
-            <span>Exposure routine</span>
+            <span>Family Daily Routine</span>
           </button>
 
           <button
@@ -131,7 +132,7 @@ export function App() {
             }`}
           >
             <Box className="w-4 h-4 text-zinc-400" />
-            <span>Indoor shield lab</span>
+            <span>Indoor Air & DIY Filter</span>
           </button>
 
           <button
@@ -143,7 +144,7 @@ export function App() {
             }`}
           >
             <Activity className="w-4 h-4 text-zinc-400" />
-            <span>Dosimetry & impact</span>
+            <span>Health Exposure & Savings</span>
           </button>
 
           <button
@@ -155,7 +156,7 @@ export function App() {
             }`}
           >
             <Bot className="w-4 h-4 text-zinc-400" />
-            <span>AI co-pilot</span>
+            <span>AI Smog Co-Pilot</span>
           </button>
         </nav>
 
@@ -170,6 +171,8 @@ export function App() {
               aqiData={metrics.aqiResult}
               inversion={inversion}
               onAskAiForPlan={handleAskAiForPlan}
+              selectedPersona={sharedPersona}
+              onSelectPersona={setSharedPersona}
             />
           )}
 
@@ -186,6 +189,8 @@ export function App() {
               aqiData={metrics.aqiResult}
               inversion={inversion}
               locationName={metrics.locationName}
+              selectedPersona={sharedPersona}
+              onSelectPersona={setSharedPersona}
             />
           )}
         </div>

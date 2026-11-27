@@ -27,6 +27,9 @@ export interface CrBoxMetrics {
   estimatedCostUsd: number;
   commercialHepaCostUsd: number;
   costSavingsUsd: number;
+  estimatedCostInr: number;
+  commercialHepaCostInr: number;
+  costSavingsInr: number;
   filterChangeLifespanMonths: number;
 }
 
@@ -38,11 +41,11 @@ export const FILTER_EFFICIENCIES: Record<CrBoxConfig['filterRating'], number> = 
   HEPA_H13: 0.9995,
 };
 
-// Fan open-air flow ratings (CFM)
+// Fan open-air flow ratings (CFM) based on UC Davis / EPA Corsi-Rosenthal chamber testing
 const BASE_FAN_CFM: Record<CrBoxConfig['fanType'], Record<CrBoxConfig['fanSpeed'], number>> = {
-  BOX_FAN_20IN: { LOW: 900, MEDIUM: 1350, HIGH: 1800 },
-  PC_FAN_ARRAY: { LOW: 250, MEDIUM: 450, HIGH: 650 },
-  PEDESTAL_SHROUD: { LOW: 600, MEDIUM: 1000, HIGH: 1400 },
+  BOX_FAN_20IN: { LOW: 350, MEDIUM: 520, HIGH: 720 },
+  PC_FAN_ARRAY: { LOW: 180, MEDIUM: 320, HIGH: 480 },
+  PEDESTAL_SHROUD: { LOW: 280, MEDIUM: 420, HIGH: 600 },
 };
 
 /**
@@ -104,12 +107,17 @@ export function calculateCrBoxPerformance(config: CrBoxConfig): CrBoxMetrics {
     protectionTier = 'MODERATE';
   }
 
-  // Cost estimates
+  // Cost estimates (USD & INR)
   const fanCost = fanType === 'BOX_FAN_20IN' ? 25 : fanType === 'PC_FAN_ARRAY' ? 45 : 35;
   const filterCost = (filterThicknessInches === 4 ? 22 : 14) * filterCount;
-  const diyCost = fanCost + filterCost + 8; // duct tape + shroud
-  const commercialCost = Math.round(cadrCfm * 1.25); // commercial HEPAs cost ~$1.25 per CFM CADR
+  const diyCost = fanCost + filterCost + 8; // duct tape + cardboard shroud
+  const commercialCost = Math.round(cadrCfm * 0.95); // commercial HEPAs cost ~$0.95-1.25 per CFM CADR
   const savings = Math.max(0, commercialCost - diyCost);
+
+  const USD_TO_INR = 84;
+  const estimatedCostInr = Math.round(diyCost * USD_TO_INR);
+  const commercialHepaCostInr = Math.round(commercialCost * USD_TO_INR);
+  const costSavingsInr = Math.max(0, commercialHepaCostInr - estimatedCostInr);
 
   const powerWatts =
     fanType === 'BOX_FAN_20IN'
@@ -137,6 +145,9 @@ export function calculateCrBoxPerformance(config: CrBoxConfig): CrBoxMetrics {
     estimatedCostUsd: diyCost,
     commercialHepaCostUsd: commercialCost,
     costSavingsUsd: savings,
+    estimatedCostInr,
+    commercialHepaCostInr,
+    costSavingsInr,
     filterChangeLifespanMonths: lifespanMonths,
   };
 }

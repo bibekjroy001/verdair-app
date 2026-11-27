@@ -25,6 +25,7 @@ export interface BioDosimetryResult {
   massSparedMicrograms: number; // ug PM2.5 prevented from entering respiratory tract
   alveolarDepositionMicrograms: number; // deep lung fraction (~60%)
   cigaretteEquivalents: number; // standard Berkeley Earth toxicological equivalent
+  unprotectedCigaretteEquivalents: number; // cigarettes if no mask worn
   cigarettesSpared: number;
   respiratoryTractImpact: string;
   riskRating: 'SAFE' | 'ELEVATED' | 'HAZARDOUS' | 'TOXIC';
@@ -86,6 +87,7 @@ export function calculateBioDose(params: BioDosimetryParams): BioDosimetryResult
   // Berkeley Earth rule-of-thumb: 22 ug/m3 24h outdoor air inhaled (~15m3 air) ≈ 330 ug inhaled mass = 1 cigarette
   const CIGARETTE_UG_FACTOR = 330;
   const cigaretteEquivalents = Number((inhaledMass / CIGARETTE_UG_FACTOR).toFixed(2));
+  const unprotectedCigaretteEquivalents = Number((unprotectedMass / CIGARETTE_UG_FACTOR).toFixed(2));
   const cigarettesSpared = Number((massSpared / CIGARETTE_UG_FACTOR).toFixed(2));
 
   let riskRating: BioDosimetryResult['riskRating'] = 'SAFE';
@@ -108,6 +110,7 @@ export function calculateBioDose(params: BioDosimetryParams): BioDosimetryResult
     massSparedMicrograms: Number(massSpared.toFixed(1)),
     alveolarDepositionMicrograms: Number(alveolarDeposition.toFixed(1)),
     cigaretteEquivalents,
+    unprotectedCigaretteEquivalents,
     cigarettesSpared,
     respiratoryTractImpact,
     riskRating,

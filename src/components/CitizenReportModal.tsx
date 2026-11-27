@@ -46,9 +46,14 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('waste_burning');
   const [locationText, setLocationText] = useState<string>(currentLocationName);
   const [notes, setNotes] = useState<string>('');
-  const [photoAttached, setPhotoAttached] = useState<boolean>(true);
+  const [photoAttached, setPhotoAttached] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [successSubmitted, setSuccessSubmitted] = useState<boolean>(false);
+
+  // Sync location text when currentLocationName changes
+  React.useEffect(() => {
+    setLocationText(currentLocationName);
+  }, [currentLocationName]);
 
   // Retrieve past reports
   const getStoredReports = (): IncidentReport[] => {

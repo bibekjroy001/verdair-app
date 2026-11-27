@@ -140,20 +140,24 @@ export const DirectImpactLedger: React.FC<DirectImpactLedgerProps> = ({ currentP
             {/* PM2.5 Spared */}
             <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-lg">
               <span className="text-xs text-zinc-400 block mb-1">
-                Toxins spared from lungs
+                {mask === 'NONE' ? 'Toxins inhaled (Unprotected)' : 'Toxins spared from lungs'}
               </span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl sm:text-4xl font-semibold font-mono tabular-nums text-emerald-400">
-                  {dosimetry.massSparedMicrograms}
+                <span
+                  className={`text-3xl sm:text-4xl font-semibold font-mono tabular-nums ${
+                    mask === 'NONE' ? 'text-rose-400' : 'text-emerald-400'
+                  }`}
+                >
+                  {mask === 'NONE' ? dosimetry.inhaledMassMicrograms : dosimetry.massSparedMicrograms}
                 </span>
                 <span className="text-xs text-zinc-400 font-mono">µg PM2.5</span>
               </div>
               <span className="text-xs text-zinc-400 mt-1 block">
-                {dosimetry.unprotectedMassMicrograms > 0
-                  ? `${Math.round(
-                      (dosimetry.massSparedMicrograms / dosimetry.unprotectedMassMicrograms) * 100
-                    )}% barrier filtration efficiency`
-                  : 'Zero outdoor exposure'}
+                {mask === 'NONE'
+                  ? '0% mask protection — wear an N95 to block 95%'
+                  : `${Math.round(
+                      (dosimetry.massSparedMicrograms / (dosimetry.unprotectedMassMicrograms || 1)) * 100
+                    )}% barrier filtration efficiency`}
               </span>
             </div>
 
@@ -161,16 +165,24 @@ export const DirectImpactLedger: React.FC<DirectImpactLedgerProps> = ({ currentP
             <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-lg">
               <div className="flex items-center gap-1.5 text-xs text-zinc-400 mb-1">
                 <Cigarette className="w-3.5 h-3.5 text-amber-400" />
-                <span>Cigarette equiv. avoided</span>
+                <span>{mask === 'NONE' ? 'Toxic cigarette equivalent' : 'Cigarette equiv. avoided'}</span>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl sm:text-4xl font-semibold font-mono tabular-nums text-amber-400">
-                  {dosimetry.cigarettesSpared}
+                <span
+                  className={`text-3xl sm:text-4xl font-semibold font-mono tabular-nums ${
+                    mask === 'NONE' ? 'text-rose-400' : 'text-amber-400'
+                  }`}
+                >
+                  {mask === 'NONE' ? dosimetry.cigaretteEquivalents : dosimetry.cigarettesSpared}
                 </span>
-                <span className="text-xs text-zinc-400 font-mono">cigs spared</span>
+                <span className="text-xs text-zinc-400 font-mono">
+                  {mask === 'NONE' ? 'cigs inhaled' : 'cigs spared'}
+                </span>
               </div>
               <span className="text-xs text-zinc-400 mt-1 block">
-                vs inhaling {dosimetry.cigaretteEquivalents} cigs if unmasked
+                {mask === 'NONE'
+                  ? `Equivalent to smoking ${dosimetry.cigaretteEquivalents} cigarettes today`
+                  : `vs inhaling ${dosimetry.unprotectedCigaretteEquivalents} cigs if unmasked`}
               </span>
             </div>
           </div>
