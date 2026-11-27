@@ -2,6 +2,7 @@
  * Open-Meteo Air Quality Service
  * Keyless, open-source atmospheric API fetching real-time PM2.5, PM10, NO2, CO,
  * and temperature metrics with local caching and offline fallback.
+ * Includes global city and worldwide PIN/postal code geocoding.
  */
 
 import { calculateOverallAqi } from '../utils/cpcbAqi';
@@ -14,6 +15,8 @@ export interface LocationPreset {
   latitude: number;
   longitude: number;
   typicalBasinTrap: string;
+  admin1?: string;
+  isCustom?: boolean;
 }
 
 export const PRESET_LOCATIONS: LocationPreset[] = [
@@ -87,6 +90,116 @@ export interface AirQualityMetrics {
 }
 
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+
+/**
+ * Searches worldwide locations by city, district, town name, or postal/PIN code.
+ * Integrates Open-Meteo Geocoding API + Zippopotam Postal Code API.
+ */
+export async function searchLocationsWorldwide(query: string): Promise<LocationPreset[]> {
+  const trimmed = query.trim();
+  if (!trimmed || trimmed.length < 2) return [];
+
+  const results: LocationPreset[] = [];
+
+  // Check if query is an Indian 6-digit PIN code or US 5-digit zip
+  const isDigitsOnly = /^\d+$/.test(trimmed);
+
+  if (isDigitsOnly && trimmed.length === 6) {
+    // Indian 6-digit PIN code lookup via Zippopotam
+    try {
+      const pinRes = await fetch(`https://api.zippopotam.us/in/${trimmed}`, {
+        signal: AbortSignal.timeout(4000),
+      });
+      if (pinRes.ok) {
+        const pinData = await pinRes.json();
+        if (pinData.places && pinData.places.length > 0) {
+          const place = pinData.places[0];
+          results.push({
+            id: `pin_in_${trimmed}`,
+            name: `${place['place name']} (PIN ${trimmed})`,
+            country: 'India',
+            admin1: place.state,
+            latitude: Number(parseFloat(place.latitude).toFixed(4)),
+            longitude: Number(parseFloat(place.longitude).toFixed(4)),
+            typicalBasinTrap: `Postal zone ${trimmed} (${place.state}) regional airshed telemetry.`,
+            isCustom: true,
+          });
+          return results;
+        }
+      }
+    } catch {
+      // fallback to standard geocoding
+    }
+  } else if (isDigitsOnly && trimmed.length === 5) {
+    // US 5-digit zip code lookup
+    try {
+      const zipRes = await fetch(`https://api.zippopotam.us/us/${trimmed}`, {
+        signal: AbortSignal.timeout(4000),
+      });
+      if (zipRes.ok) {
+        const zipData = await zipRes.json();
+        if (zipData.places && zipData.places.length > 0) {
+          const place = zipData.places[0];
+          results.push({
+            id: `zip_us_${trimmed}`,
+            name: `${place['place name']}, ${place['state abbreviation']} (Zip ${trimmed})`,
+            country: 'United States',
+            admin1: place.state,
+            latitude: Number(parseFloat(place.latitude).toFixed(4)),
+            longitude: Number(parseFloat(place.longitude).toFixed(4)),
+            typicalBasinTrap: `Postal zone ${trimmed} (${place.state}) local micro-airshed.`,
+            isCustom: true,
+          });
+          return results;
+        }
+      }
+    } catch {
+      // fallback
+    }
+  }
+
+  // General Open-Meteo Geocoding API for worldwide cities, towns, and regions
+  try {
+    const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=6&language=en&format=json`;
+    const geoRes = await fetch(geoUrl, { signal: AbortSignal.timeout(5000) });
+    if (geoRes.ok) {
+      const geoData = await geoRes.json();
+      if (geoData.results && Array.isArray(geoData.results)) {
+        for (const item of geoData.results) {
+          results.push({
+            id: `geo_${item.id}`,
+            name: item.admin1 ? `${item.name}, ${item.admin1}` : item.name,
+            country: item.country || 'Global',
+            admin1: item.admin1,
+            latitude: Number(item.latitude.toFixed(4)),
+            longitude: Number(item.longitude.toFixed(4)),
+            typicalBasinTrap: `Local terrain boundary layer analysis at ${item.latitude.toFixed(2)}°N, ${item.longitude.toFixed(2)}°E.`,
+            isCustom: true,
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Geocoding search failed:', err);
+  }
+
+  return results;
+}
+
+/**
+ * Creates a location preset from user's GPS coordinates.
+ */
+export function createDeviceCoordsLocation(lat: number, lon: number, label = 'Current Location'): LocationPreset {
+  return {
+    id: `gps_${lat.toFixed(3)}_${lon.toFixed(3)}`,
+    name: label,
+    country: 'Device GPS',
+    latitude: Number(lat.toFixed(4)),
+    longitude: Number(lon.toFixed(4)),
+    typicalBasinTrap: 'Hyperlocal coordinates retrieved from device sensor / GPS.',
+    isCustom: true,
+  };
+}
 
 export async function fetchAirQualityData(
   preset: LocationPreset,

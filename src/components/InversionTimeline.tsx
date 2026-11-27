@@ -168,7 +168,7 @@ export const InversionTimeline: React.FC<InversionTimelineProps> = ({ inversion 
 
         {/* Recommendation Pill */}
         <div className="shrink-0 flex items-center gap-2">
-          <span className="text-xs text-zinc-400">Outdoor safety:</span>
+          <span className="text-xs text-zinc-400">Atmospheric status:</span>
           <span
             className={`px-2.5 py-1 rounded-md text-xs font-medium ${
               selectedHour.recommendedOutdoorAction === 'BEST_TIME'
@@ -181,12 +181,12 @@ export const InversionTimeline: React.FC<InversionTimelineProps> = ({ inversion 
             }`}
           >
             {selectedHour.recommendedOutdoorAction === 'BEST_TIME'
-              ? 'Safe window'
+              ? 'Best diurnal dispersion (Ventilate home)'
               : selectedHour.recommendedOutdoorAction === 'ACCEPTABLE'
-              ? 'Acceptable'
+              ? 'Moderate'
               : selectedHour.recommendedOutdoorAction === 'LIMIT'
-              ? 'Limit exposure'
-              : 'Hazardous — avoid'}
+              ? 'Limit outdoor exposure'
+              : 'Severe ground trap — keep shut'}
           </span>
         </div>
       </div>

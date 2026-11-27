@@ -8,6 +8,8 @@ interface FamilySchedulerProps {
   aqiData?: ComprehensiveAqiResult;
   inversion?: InversionAnalysis;
   onAskAiForPlan: (persona: VulnerabilityPersona) => void;
+  selectedPersona?: VulnerabilityPersona;
+  onSelectPersona?: (persona: VulnerabilityPersona) => void;
 }
 
 interface PersonaInfo {
@@ -61,8 +63,17 @@ const PERSONAS: PersonaInfo[] = [
 
 export const FamilyScheduler: React.FC<FamilySchedulerProps> = ({
   onAskAiForPlan,
+  selectedPersona: externalPersona,
+  onSelectPersona,
 }) => {
-  const [selectedPersona, setSelectedPersona] = useState<VulnerabilityPersona>('INFANT_TODDLER');
+  const [internalPersona, setInternalPersona] = useState<VulnerabilityPersona>('INFANT_TODDLER');
+  const selectedPersona = externalPersona || internalPersona;
+
+  const handleSelectPersona = (p: VulnerabilityPersona) => {
+    setInternalPersona(p);
+    if (onSelectPersona) onSelectPersona(p);
+  };
+
   const activeInfo = PERSONAS.find((p) => p.id === selectedPersona) || PERSONAS[0];
 
   const getPersonaSchedule = (persona: VulnerabilityPersona) => {
@@ -228,7 +239,7 @@ export const FamilyScheduler: React.FC<FamilySchedulerProps> = ({
           return (
             <button
               key={p.id}
-              onClick={() => setSelectedPersona(p.id)}
+              onClick={() => handleSelectPersona(p.id)}
               className={`p-3.5 rounded-xl border text-left transition-colors flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                 isSelected
                   ? 'bg-zinc-800 border-zinc-600 text-zinc-100 shadow-sm'

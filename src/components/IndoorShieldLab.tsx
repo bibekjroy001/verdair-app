@@ -1,5 +1,5 @@
 import React, { useState, useId } from 'react';
-import { Box, CheckCircle2, DollarSign, Lightbulb, Sliders } from 'lucide-react';
+import { Box, CheckCircle2, Lightbulb, Sliders } from 'lucide-react';
 import {
   calculateCrBoxPerformance,
   FRUGAL_INDOOR_HACKS,
@@ -268,16 +268,15 @@ export const IndoorShieldLab: React.FC = () => {
             </div>
 
             {/* Financial Economics: DIY vs Commercial */}
-            <div className="mt-4 pt-3 border-t border-zinc-800 flex items-center justify-between text-xs">
+            <div className="mt-4 pt-3 border-t border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div>
                 <span className="text-zinc-400 block text-[11px]">DIY build cost versus commercial HEPA:</span>
                 <span className="font-mono tabular-nums text-zinc-200 font-medium">
-                  ${metrics.estimatedCostUsd} DIY vs ${metrics.commercialHepaCostUsd} commercial
+                  ₹{metrics.estimatedCostInr.toLocaleString()} ($ {metrics.estimatedCostUsd}) DIY vs ₹{metrics.commercialHepaCostInr.toLocaleString()} ($ {metrics.commercialHepaCostUsd}) commercial
                 </span>
               </div>
-              <div className="px-2.5 py-1 rounded-md bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 font-mono text-xs flex items-center gap-1 font-medium">
-                <DollarSign className="w-3.5 h-3.5" />
-                <span>Save ${metrics.costSavingsUsd}</span>
+              <div className="px-2.5 py-1 rounded-md bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 font-mono text-xs flex items-center gap-1 font-medium w-fit">
+                <span>Save ₹{metrics.costSavingsInr.toLocaleString()} (${metrics.costSavingsUsd})</span>
               </div>
             </div>
           </div>

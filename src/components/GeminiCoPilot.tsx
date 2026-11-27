@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Bot, Send, Sparkles, User, Copy, Check, Cpu } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Bot, Send, User, Copy, Check, Cpu } from 'lucide-react';
 import { queryAeroGuardAi } from '../services/aiService';
 import type { AiResponse } from '../services/aiService';
 import type { VulnerabilityPersona } from '../utils/bioDosimetry';
@@ -10,6 +10,8 @@ interface GeminiCoPilotProps {
   aqiData: ComprehensiveAqiResult;
   inversion: InversionAnalysis;
   locationName: string;
+  selectedPersona?: VulnerabilityPersona;
+  onSelectPersona?: (persona: VulnerabilityPersona) => void;
 }
 
 interface ChatMessage {
@@ -22,26 +24,81 @@ interface ChatMessage {
 }
 
 const QUICK_PROMPT_CHIPS = [
-  'Should I take my toddler out at 8 AM today?',
+  'Should I take my child out at 8 AM today?',
   'How do I ventilate indoors without letting toxic smog in?',
   'Compare N95 vs surgical mask for today’s AQI',
   'What is the safest window for my commute today?',
 ];
 
+// Lightweight safe markdown renderer for chat
+function renderFormattedMessage(text: string) {
+  const lines = text.split('\n');
+  return lines.map((line, idx) => {
+    // Check for headings
+    if (line.startsWith('### ') || line.startsWith('#### ')) {
+      const headingText = line.replace(/^#{3,4}\s+/, '');
+      return (
+        <h4 key={idx} className="font-semibold text-zinc-100 text-sm mt-2 mb-1">
+          {headingText}
+        </h4>
+      );
+    }
+    // Check for bullet items
+    if (line.startsWith('* ') || line.startsWith('- ')) {
+      const bulletText = line.slice(2);
+      return (
+        <li key={idx} className="list-disc ml-4 text-zinc-300 my-0.5">
+          {formatBoldText(bulletText)}
+        </li>
+      );
+    }
+    // Normal paragraph
+    return (
+      <p key={idx} className="text-zinc-300 leading-relaxed min-h-[1.2em]">
+        {formatBoldText(line)}
+      </p>
+    );
+  });
+}
+
+function formatBoldText(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={i} className="font-semibold text-zinc-100">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return part;
+  });
+}
+
 export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
   aqiData,
   inversion,
   locationName,
+  selectedPersona: externalPersona,
+  onSelectPersona,
 }) => {
+  const [internalPersona, setInternalPersona] = useState<VulnerabilityPersona>('HEALTHY_ADULT');
+  const activePersona = externalPersona || internalPersona;
+
+  const handlePersonaChange = (p: VulnerabilityPersona) => {
+    setInternalPersona(p);
+    if (onSelectPersona) onSelectPersona(p);
+  };
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       sender: 'assistant',
-      text: `Hello! I am AeroGuard AI, your atmospheric boundary layer and clinical smog co-pilot for ${locationName}.\n\nCurrent CPCB AQI is ${aqiData.aqi} (${aqiData.category.category}) with dominant toxicant ${aqiData.dominantPollutant.toUpperCase()}.\n\nAsk me regarding commute timing, pediatric masking, or building a DIY Corsi-Rosenthal clean air box.`,
+      text: `Hello! I am AeroGuard AI, your atmospheric boundary layer and clinical smog co-pilot for ${locationName}.\n\nCurrent CPCB AQI is **${aqiData.aqi} (${aqiData.category.category})** with dominant toxicant **${aqiData.dominantPollutant.toUpperCase()}**.\n\nAsk me regarding commute timing, pediatric masking, or building a DIY Corsi-Rosenthal clean air box.`,
       structuredGuidance: {
-        safeTravelWindow: '12:45 - 15:15 (Solar convective window)',
+        safeTravelWindow: `${inversion.solarWindow.startHour}:00 - ${inversion.solarWindow.endHour}:00 (Solar convective window)`,
         ventilationProtocol: 'Pre-ignition kitchen exhaust; keep morning traps sealed',
-        clinicalMaskingRx: 'NIOSH N95 with dual overhead straps',
+        clinicalMaskingRx: 'NIOSH N95 with dual overhead elastic straps',
         emergencyThreshold: 'AQI > 300: Immediate indoor containment',
       },
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -51,8 +108,13 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
 
   const [inputPrompt, setInputPrompt] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [selectedPersona, setSelectedPersona] = useState<VulnerabilityPersona>('HEALTHY_ADULT');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll on new messages
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading]);
 
   const handleSendMessage = async (promptToSend?: string) => {
     const text = (promptToSend || inputPrompt).trim();
@@ -72,7 +134,7 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
     try {
       const response = await queryAeroGuardAi({
         userPrompt: text,
-        persona: selectedPersona,
+        persona: activePersona,
         aqiData,
         inversion,
         locationName,
@@ -132,15 +194,15 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
 
         {/* Persona quick select for chat */}
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-zinc-400">Persona:</span>
+          <span className="text-zinc-400">Active profile:</span>
           <select
-            value={selectedPersona}
-            onChange={(e) => setSelectedPersona(e.target.value as VulnerabilityPersona)}
+            value={activePersona}
+            onChange={(e) => handlePersonaChange(e.target.value as VulnerabilityPersona)}
             className="py-1 px-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer"
           >
             <option value="HEALTHY_ADULT">Healthy adult</option>
             <option value="INFANT_TODDLER">Infant / toddler</option>
-            <option value="ASTHMATIC">Asthmatic profile</option>
+            <option value="ASTHMATIC">Asthmatic / Reactive</option>
             <option value="COMMUTER">Daily commuter</option>
             <option value="SENIOR">Senior citizen (65+)</option>
           </select>
@@ -164,12 +226,12 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
               className={`max-w-[85%] rounded-xl p-4 text-xs leading-relaxed ${
                 msg.sender === 'user'
                   ? 'bg-zinc-800 text-zinc-100 rounded-tr-none border border-zinc-700/80'
-                  : 'bg-zinc-950 border border-zinc-800 text-zinc-200 rounded-tl-none space-y-3'
+                  : 'bg-zinc-950 border border-zinc-800 text-zinc-200 rounded-tl-none space-y-2'
               }`}
             >
-              {/* Message body */}
-              <div className="whitespace-pre-line space-y-2">
-                {msg.text}
+              {/* Message body with Markdown Formatting */}
+              <div className="space-y-1.5">
+                {renderFormattedMessage(msg.text)}
               </div>
 
               {/* Structured Guidance Badges */}
@@ -199,13 +261,18 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
                     )}
                     <button
                       onClick={() => copyToClipboard(msg.text, msg.id)}
-                      className="p-1 hover:text-zinc-200 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500"
-                      title="Copy response"
+                      className="hover:text-zinc-300 transition-colors flex items-center gap-1 focus:outline-none"
                     >
                       {copiedId === msg.id ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <>
+                          <Check className="w-3 h-3 text-emerald-400" />
+                          <span className="text-emerald-400">Copied</span>
+                        </>
                       ) : (
-                        <Copy className="w-3.5 h-3.5" />
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Copy</span>
+                        </>
                       )}
                     </button>
                   </div>
@@ -223,54 +290,57 @@ export const GeminiCoPilot: React.FC<GeminiCoPilotProps> = ({
 
         {isLoading && (
           <div className="flex gap-3 justify-start">
-            <div className="w-7 h-7 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0 mt-1">
+            <div className="w-7 h-7 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0">
               <Bot className="w-4 h-4" />
             </div>
             <div className="bg-zinc-950 border border-zinc-800 rounded-xl rounded-tl-none p-3.5 text-xs text-zinc-400 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-400" />
-              <span>Analyzing boundary layer kinetics & calculating clinical bio-dose...</span>
+              <div className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span>Analyzing diurnal inversion curve & clinical telemetry...</span>
             </div>
           </div>
         )}
+
+        <div ref={messagesEndRef} />
       </div>
 
       {/* Quick Prompt Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 text-xs no-scrollbar">
+      <div className="pt-2 pb-3 flex flex-wrap gap-1.5 border-t border-zinc-800/80">
         {QUICK_PROMPT_CHIPS.map((chip, idx) => (
           <button
             key={idx}
             type="button"
             onClick={() => handleSendMessage(chip)}
             disabled={isLoading}
-            className="shrink-0 px-2.5 py-1 rounded-md bg-zinc-950 border border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="px-2.5 py-1 rounded-md text-[11px] bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors disabled:opacity-50 text-left"
           >
             {chip}
           </button>
         ))}
       </div>
 
-      {/* Input Bar */}
+      {/* Input Field */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           handleSendMessage();
         }}
-        className="mt-2 flex items-center gap-2 pt-2 border-t border-zinc-800"
+        className="flex gap-2"
       >
         <input
           type="text"
           value={inputPrompt}
           onChange={(e) => setInputPrompt(e.target.value)}
-          placeholder={`Ask AeroGuard AI about ${locationName}'s smog conditions...`}
+          placeholder={`Ask AeroGuard AI regarding smog mitigation for ${activePersona.toLowerCase().replace('_', ' ')}...`}
           disabled={isLoading}
-          className="flex-1 px-3.5 py-2.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          className="flex-1 px-3.5 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={isLoading || !inputPrompt.trim()}
-          className="p-2.5 bg-zinc-100 hover:bg-white disabled:opacity-40 text-zinc-900 font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
-          <Send className="w-4 h-4" />
+          <Send className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Send</span>
         </button>
       </form>
     </div>
