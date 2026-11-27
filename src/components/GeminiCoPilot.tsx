@@ -62,7 +62,8 @@ function renderFormattedMessage(text: string) {
 }
 
 function formatBoldText(text: string): React.ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  const cleanItalics = text.replace(/^\*([^*]+)\*$/, '$1').replace(/\*([^*]+)\*/g, '$1');
+  const parts = cleanItalics.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return (
