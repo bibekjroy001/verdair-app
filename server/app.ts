@@ -3,7 +3,9 @@ import { parse as parseUrl } from 'node:url';
 import { calculateSubIndex } from '../src/utils/cpcbAqi.ts';
 import { getRoutineAdvice } from '../src/utils/airQualityAdvice.ts';
 import { getInsight } from './insight.ts';
-import { answerQuestion, rateLimited } from './ask.ts';
+import { rateLimited } from './ask.ts';
+import { runAssistant } from './assistant.ts';
+import { nearbySummary, submitReport } from './community.ts';
 import { speechConfigured, synthesize, transcribe } from './speech.ts';
 import { mergeInsight } from '../src/utils/insightSchema.ts';
 
@@ -395,7 +397,7 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       const lat = Number(body.lat);
       const lon = Number(body.lon);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return sendJson(res, 400, { error: 'Pick a city first.' });
-      const result = await answerQuestion(body.question, body.profile, body.language, await buildAskFacts(body.name, lat, lon));
+      const result = await runAssistant({ question: String(body.question ?? ''), profile: body.profile, language: body.language, lifestyle: body.lifestyle, lat, lon, facts: await buildAskFacts(body.name, lat, lon), ip: clientIp(req) });
       return sendJson(res, 'error' in result ? 400 : 200, result);
     }
 
@@ -422,9 +424,28 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
         return sendJson(res, 502, { error: 'I could not process your voice. Please try again.' });
       }
       if (!transcript) return sendJson(res, 422, { error: "I didn't catch that. Tap the plant and try again." });
-      const result = await answerQuestion(transcript, undefined, undefined, await buildAskFacts(body.name, lat, lon));
+      const result = await runAssistant({ question: transcript, lifestyle: body.lifestyle, lat, lon, facts: await buildAskFacts(body.name, lat, lon), ip: clientIp(req) });
       if ('error' in result) return sendJson(res, 400, { error: result.error, transcript });
-      return sendJson(res, 200, { transcript, answer: result.answer, verdict: result.verdict, audio: await synthesize(result.answer) });
+      return sendJson(res, 200, { transcript, answer: result.answer, verdict: result.verdict, remember: result.remember, audio: await synthesize(result.answer) });
+    }
+
+    // 6. Community: anonymous, expiring neighbourhood smoke reports
+    if (pathname === '/api/community/nearby') {
+      const lat = Number(query.lat);
+      const lon = Number(query.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return sendJson(res, 400, { error: 'Pick a city first.' });
+      return sendJson(res, 200, await nearbySummary(lat, lon));
+    }
+    if (pathname === '/api/community/report' && req.method === 'POST') {
+      let body: Record<string, unknown>;
+      try {
+        body = (await readJsonBody(req)) as Record<string, unknown>;
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON' });
+      }
+      const saved = await submitReport(body.category, Number(body.lat), Number(body.lon), clientIp(req));
+      if (!saved.ok) return sendJson(res, saved.status, { error: saved.error });
+      return sendJson(res, 200, { ok: true, summary: await nearbySummary(Number(body.lat), Number(body.lon)) });
     }
 
     sendJson(res, 404, { error: 'Not Found' });

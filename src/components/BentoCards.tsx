@@ -12,6 +12,7 @@ interface RoutineProps {
 interface DetailProps {
   indoorHacks: { crBoxTargetAch: number; clearanceMinutes: number; dampMopping: string; exhaustTiming: string };
   impactLedger: { pm25SparedUg: number; cigarettesAvoided: number };
+  winter?: boolean;
 }
 
 export const TodayCard: React.FC<{ routine: RoutineProps }> = ({ routine }) => (
@@ -34,7 +35,7 @@ export const TodayCard: React.FC<{ routine: RoutineProps }> = ({ routine }) => (
   </section>
 );
 
-export const DetailCards: React.FC<DetailProps> = ({ indoorHacks, impactLedger }) => (
+export const DetailCards: React.FC<DetailProps> = ({ indoorHacks, impactLedger, winter }) => (
   <div className="flex flex-col gap-3">
     <section className={CARD}>
       <h3 className={CARD_TITLE}>Clean the air at home</h3>
@@ -62,7 +63,7 @@ export const DetailCards: React.FC<DetailProps> = ({ indoorHacks, impactLedger }
         <li>A 10 km commute by metro instead of a petrol car saves about {weeklySavingKg('car', 'metro', 10)} kg of CO2 a week.</li>
         <li>The same commute by bus instead of a motorcycle saves about {weeklySavingKg('motorcycle', 'bus', 10)} kg a week.</li>
         <li>Cook on LPG or induction instead of wood or dung cakes. Smoke from burning biomass is a major source of indoor fine dust.</li>
-        <li>Never burn leaves, plastic or garbage in winter, and switch off your engine at red lights.</li>
+        <li>{winter ? 'Stay warm without smoke: layers, an electric heater or a hot-water bottle instead of burning wood, coal or waste.' : 'Never burn leaves, plastic or garbage, and switch off your engine at red lights.'}</li>
       </ul>
       <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">CO2 figures are approximate tailpipe averages per passenger-km. Ask the plant for a plan that fits your own day.</p>
     </section>

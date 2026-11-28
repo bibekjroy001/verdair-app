@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FOCUS } from './ui';
+import { useLifestyle } from '../utils/useLifestyle';
 import { blobToBase64, recordSpeech, type Recording } from '../utils/recordSpeech';
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
@@ -20,6 +21,7 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
   const [phase, setPhase] = useState<Phase>('idle');
   const [notice, setNotice] = useState('');
   const [answer, setAnswer] = useState('');
+  const [lifestyle, setLifestyle] = useLifestyle();
   const recordingRef = useRef<Recording | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -58,17 +60,18 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
       const res = await fetch('/api/voice', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: await blobToBase64(rec.blob), mime: rec.mime, ...location }),
+        body: JSON.stringify({ audio: await blobToBase64(rec.blob), mime: rec.mime, lifestyle, ...location }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'I could not answer that.');
       setAnswer(data.answer);
+      if (typeof data.remember === 'string' && data.remember) setLifestyle(data.remember);
       speak(data.answer, data.audio);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'I could not answer that.');
       setPhase('idle');
     }
-  }, [location, speak]);
+  }, [location, speak, lifestyle, setLifestyle]);
 
   const onTap = async () => {
     if (phase === 'speaking') {
@@ -116,6 +119,12 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
         <p aria-live="polite" className="pointer-events-none absolute bottom-3 inset-x-0 text-center text-sm font-medium text-zinc-600 dark:text-zinc-400">{notice || HINT[phase]}</p>
       </div>
       <p aria-live="polite" className="sr-only">{answer}</p>
+      {lifestyle && (
+        <p className="mt-2 px-4 text-center text-xs text-zinc-600 dark:text-zinc-400">
+          Remembering: {lifestyle}{' '}
+          <button type="button" onClick={() => setLifestyle('')} className={`underline underline-offset-2 rounded ${FOCUS}`}>Forget</button>
+        </p>
+      )}
 
     </div>
   );

@@ -19,7 +19,7 @@ function barColor(h: HourlyAtmosphericProfile): string {
 
 const SEVERE_AQI = 200;
 
-export const InversionTimeline: React.FC<{ inversion: InversionAnalysis; aqi: number }> = ({ inversion, aqi }) => {
+export const InversionTimeline: React.FC<{ inversion: InversionAnalysis; aqi: number; winter: boolean }> = ({ inversion, aqi, winter }) => {
   const { hourlyTimeline, currentHour, summaryAdvisory } = inversion;
   const [selected, setSelected] = useState(currentHour);
   const hour = hourlyTimeline[selected] ?? hourlyTimeline[currentHour];
@@ -29,6 +29,7 @@ export const InversionTimeline: React.FC<{ inversion: InversionAnalysis; aqi: nu
   return (
     <section aria-labelledby="hourly-title" className={CARD}>
       <h3 id="hourly-title" className={CARD_TITLE}>Hourly forecast</h3>
+      {winter && aqi > 100 && <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">Winter smog season: cold nights trap smoke near the ground, so mornings are the worst.</p>}
       <p className="text-sm text-zinc-700 dark:text-zinc-300">{summaryAdvisory}</p>
 
       <div className="mt-3 grid grid-cols-24 gap-1 h-28 items-end">

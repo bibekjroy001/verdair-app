@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { validateIncidentReport } from '../utils/security';
 import { FOCUS, INPUT } from './ui';
+import { REPORT_CATEGORIES as CATEGORIES } from '../utils/communityCategories';
 
 interface CitizenReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentLocationName: string;
+  coords: { lat: number; lon: number } | null;
+  onSubmitted: () => void;
 }
 
 export interface IncidentReport {
@@ -17,13 +20,6 @@ export interface IncidentReport {
   timestamp: string;
 }
 
-const CATEGORIES = [
-  { id: 'waste_burning', label: 'Burning waste', description: 'Leaves, plastic, garbage' },
-  { id: 'diesel_genset', label: 'Diesel generator', description: 'Heavy exhaust fumes' },
-  { id: 'construction_dust', label: 'Construction dust', description: 'Uncovered building sites' },
-  { id: 'vehicular_idling', label: 'Idling vehicles', description: 'Buses or trucks left running' },
-  { id: 'industrial_smoke', label: 'Factory smoke', description: 'Dark or chemical plume' },
-];
 
 const STORAGE_KEY = 'aeroguard_incident_reports';
 
@@ -35,12 +31,13 @@ function loadReports(): IncidentReport[] {
   }
 }
 
-export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, onClose, currentLocationName }) => {
+export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, onClose, currentLocationName, coords, onSubmitted }) => {
   const [category, setCategory] = useState('waste_burning');
   const [locationText, setLocationText] = useState(currentLocationName);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [sending, setSending] = useState(false);
   const [reports, setReports] = useState<IncidentReport[]>(loadReports);
 
   useEffect(() => setLocationText(currentLocationName), [currentLocationName]);
@@ -54,14 +51,34 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending) return;
     const check = validateIncidentReport({ category, notes, location: locationText });
     if (!check.valid) {
       setError(check.error || 'Please check your report and try again.');
       return;
     }
     setError('');
+    if (!coords) {
+      setError('Pick a city first.');
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await fetch('/api/community/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category, ...coords }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Could not send your report. Please try again.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send your report. Please try again.');
+      setSending(false);
+      return;
+    }
+    setSending(false);
+    onSubmitted();
     const report: IncidentReport = {
       id: `rep_${Date.now()}`,
       category,
@@ -96,7 +113,7 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="report-title" className="text-base font-bold text-zinc-900 dark:text-zinc-50">Report smoke or burning</h2>
-            <p className="text-sm text-zinc-700 dark:text-zinc-400">Reports are saved on this device only.</p>
+            <p className="text-sm text-zinc-700 dark:text-zinc-400">Your report is shared anonymously with neighbours for 24 hours.</p>
           </div>
           <button
             type="button"
@@ -110,7 +127,7 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
 
         {saved ? (
           <p role="status" className="py-10 text-center text-base font-semibold text-emerald-800 dark:text-emerald-400">
-            Report saved. Thank you.
+            Report shared with your neighbours. Thank you.
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -174,7 +191,7 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
                 type="submit"
                 className={`px-4 py-2 rounded-full text-sm font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 ${FOCUS}`}
               >
-                Send report
+                {sending ? 'Sending…' : 'Send report'}
               </button>
             </div>
           </form>
