@@ -15,7 +15,7 @@ const FETCH_TIMEOUT_MS = 4000;
 const MAX_CACHE_ENTRIES = 500;
 
 /** Bump when the payload shape changes so a new deployment never serves older cached shapes. */
-const PAYLOAD_VERSION = 5;
+const PAYLOAD_VERSION = 6;
 const HEAT_ADVICE_MAX_AQI = 150;
 const HOURS_PER_DAY = 24;
 
@@ -181,7 +181,7 @@ export async function fetchTelemetry(lat: number, lon: number, withAi = true): P
   }) : null;
   if (ai) {
     const t = mergeInsight(ai.insight, { aqi: cpcbAqi, actionPill: plantState.actionPill });
-    payload.plantState = { ...plantState, sentence: t.sentence, actionPill: heat ? plantState.actionPill : t.actionPill };
+    payload.plantState = { ...plantState, sentence: heat ? plantState.sentence : t.sentence, actionPill: heat ? plantState.actionPill : t.actionPill };
     if (!heat) payload.recommendations.routine = { ...payload.recommendations.routine, headline: t.headline, walkAdvice: t.advice };
     payload.insightSource = ai.provider;
   }

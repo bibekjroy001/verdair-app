@@ -38,6 +38,7 @@ function pickForecast(p: LivePayload, aqi: number) {
 }
 
 const COLD_NIGHT_C = 15;
+const HEAT_HEADLINE_MAX_AQI = 150;
 
 function hasColdNights(p: LivePayload): boolean {
   const feels = (p.hourlyFeelsLike ?? []).filter((v): v is number => v != null);
@@ -133,6 +134,7 @@ export default function App() {
 
   const reading = live ? toReading(live.payload) : null;
   const forecast = live && reading ? pickForecast(live.payload, reading.aqi) : null;
+  const extremeHeat = !!live && !!reading && reading.aqi <= HEAT_HEADLINE_MAX_AQI && isExtremeHeat(live.payload.atmosphere.temp, live.payload.atmosphere.feelsLike ?? live.payload.atmosphere.temp);
 
   return (
     <div
@@ -171,6 +173,7 @@ export default function App() {
               locationName={live.name}
               condition={live.payload.atmosphere.condition}
               feelsLike={live.payload.atmosphere.feelsLike}
+              headline={extremeHeat ? { label: 'Extreme heat', tone: 'bad' } : undefined}
             />
             <TodayCard routine={live.payload.recommendations.routine} fog={live.payload.fog} />
 

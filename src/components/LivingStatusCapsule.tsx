@@ -11,6 +11,7 @@ interface LivingStatusCapsuleProps {
   locationName: string;
   condition: string;
   feelsLike?: number;
+  headline?: { label: string; tone: AqiTone };
 }
 
 const TONE: Record<AqiTone, string> = {
@@ -20,8 +21,8 @@ const TONE: Record<AqiTone, string> = {
   severe: 'text-red-800 dark:text-red-400',
 };
 
-export const LivingStatusCapsule: React.FC<LivingStatusCapsuleProps> = ({ plantState, aqi, temp, observedAt, isLoading, locationName, condition, feelsLike }) => {
-  const { label, tone } = plainAqiLabel(aqi);
+export const LivingStatusCapsule: React.FC<LivingStatusCapsuleProps> = ({ plantState, aqi, temp, observedAt, isLoading, locationName, condition, feelsLike, headline }) => {
+  const { label, tone } = headline ?? plainAqiLabel(aqi);
   const localTime = observedAt?.slice(11, 16);
 
   return (
