@@ -66,7 +66,7 @@ export default function App() {
   const [backdrop, setBackdrop] = useState(DEFAULT_BACKDROP);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const ready = plantReady && (live !== null || loadFailed);
+  const ready = live !== null || loadFailed;
   const winter = place ? seasonInfo(place.lat, place.lon, CURRENT_MONTH).winter : false;
   const regimeIndex = live?.payload.plantState.regimeIndex ?? 1;
 
@@ -151,7 +151,9 @@ export default function App() {
 
       <main className="max-w-4xl mx-auto flex flex-col items-center">
         <PlantVoice location={place}>
-          <div className="w-full h-[360px] sm:h-[400px] relative overflow-hidden flex items-center justify-center [mask-image:linear-gradient(to_bottom,black_70%,transparent_100%),radial-gradient(ellipse_at_center,black_55%,transparent_100%)] [mask-composite:intersect]">
+          <div
+            className={`w-full h-[360px] sm:h-[400px] relative overflow-hidden flex items-center justify-center transition-opacity duration-700 ${plantReady ? 'opacity-100' : 'opacity-0'} [mask-image:linear-gradient(to_bottom,black_70%,transparent_100%),radial-gradient(ellipse_at_center,black_55%,transparent_100%)] [mask-composite:intersect]`}
+          >
             <iframe
               ref={iframeRef}
               src="/weather-plant-lab.html?embed=1"

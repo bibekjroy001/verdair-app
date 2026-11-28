@@ -5,6 +5,7 @@ export interface Recording {
   stop: () => void;
 }
 
+const SPEECH_BITRATE = 16000;
 const SPEECH_LEVEL = 0.03;
 const MAX_MS = 12000;
 const SILENCE_MS = 1300;
@@ -18,7 +19,7 @@ function pickMime(): string {
 export async function recordSpeech(): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const mime = pickMime();
-  const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: SPEECH_BITRATE });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
 

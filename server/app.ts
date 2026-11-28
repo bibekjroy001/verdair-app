@@ -11,6 +11,9 @@ import { buildAskFacts, fetchTelemetry, UpstreamError } from './telemetry.ts';
 
 type Body = Record<string, unknown>;
 
+const SEARCH_CACHE_S = 3600;
+const WEATHER_CACHE_S = 60;
+
 async function readBody(req: IncomingMessage, res: ServerResponse): Promise<Body | null> {
   try {
     return await readObject(req);
@@ -66,7 +69,7 @@ async function handleAsk(req: IncomingMessage, res: ServerResponse, spoken: bool
     answer: result.answer,
     verdict: result.verdict,
     remember: result.remember,
-    audio: await synthesize(result.answer),
+    audio: body.lowData === true ? null : await synthesize(result.answer),
   });
 }
 
@@ -89,7 +92,7 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
 
     if (pathname === '/api/location/search') {
       if (await tooManyRequests('search', clientIp(req))) return sendJson(res, 429, { error: 'Too many searches. Please try again in a minute.' });
-      return sendJson(res, 200, { results: await searchPlaces(String(query.q ?? '')) });
+      return sendJson(res, 200, { results: await searchPlaces(String(query.q ?? '')) }, SEARCH_CACHE_S);
     }
 
     if (pathname === '/api/location/resolve' && post) {
@@ -104,7 +107,7 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       const lon = Number(query.lon ?? DEFAULT_PLACE.lon);
       if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return sendJson(res, 400, { error: 'Invalid coordinates.' });
       const name = String(query.name || 'Active Airshed');
-      return sendJson(res, 200, { location: { name, lat, lon }, ...(await fetchTelemetry(lat, lon, await insightAllowed(clientIp(req)))) });
+      return sendJson(res, 200, { location: { name, lat, lon }, ...(await fetchTelemetry(lat, lon, await insightAllowed(clientIp(req)))) }, WEATHER_CACHE_S);
     }
 
     if (pathname === '/api/ask' && post) return await handleAsk(req, res, false);
