@@ -22,7 +22,7 @@ const TRAP_HOURS = [5, 11] as const;
 const BEST_HOURS = [9, 18] as const;
 const MIN_BEST_HEIGHT_M = 600;
 
-const hour12 = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+export const hour12 = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h % 24 < 12 ? 'AM' : 'PM'}`;
 const inRange = (h: number, [lo, hi]: readonly [number, number]) => h >= lo && h <= hi;
 
 function runAround(flags: boolean[], seed: number): [number, number] | null {
@@ -63,7 +63,7 @@ export function buildSchedule(heights: (number | null)[], localHour: number): Da
   const worstWindow = label(trapRun);
 
   const summary = now.trap
-    ? `Cool, still air is trapping pollution near the ground until about ${hour12((trapRun?.[1] ?? now.hour) + 1)}.`
+    ? `Still air is trapping pollution near the ground until about ${hour12((trapRun?.[1] ?? now.hour) + 1)}.`
     : now.best
       ? 'The air is mixing well right now, so pollution spreads out.'
       : bestWindow

@@ -29,8 +29,9 @@ export interface Recommendations {
 
 export interface LivePayload {
   cpcbAqi: number;
-  atmosphere: { pm25: number; pm10: number; no2: number; temp: number; humidity: number; windSpeed: number; localHour: number; condition: string; observedAt?: string };
+  atmosphere: { pm25: number; pm10: number; no2: number; temp: number; humidity: number; windSpeed: number; localHour: number; condition: string; observedAt?: string; feelsLike?: number };
   mixingHeights: (number | null)[];
+  hourlyFeelsLike?: (number | null)[];
   plantState: PlantStatePayload;
   recommendations: Recommendations;
   insightSource?: string;

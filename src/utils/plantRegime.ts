@@ -1,4 +1,5 @@
 import type { PlantStatePayload } from '../types.ts';
+import { isExtremeHeat } from './heat.ts';
 import type { WeatherKind } from './weatherCode.ts';
 
 export const REGIME = {
@@ -16,6 +17,7 @@ export interface RegimeInput {
   aqi: number;
   pm25: number;
   temp: number;
+  feelsLike: number;
   precip: number;
   dust: number;
   visibilityM: number | null;
@@ -25,7 +27,6 @@ export interface RegimeInput {
 }
 
 const FROST_C = 1;
-const HEAT_C = 35;
 const DUST_UGM3 = 120;
 const FOG_VISIBILITY_M = 1000;
 const SEVERE_AQI = 250;
@@ -37,7 +38,7 @@ export function chooseRegime(i: RegimeInput): number {
   if (i.kind === 'rain' || i.kind === 'storm' || i.precip >= 0.1) return REGIME.RAIN;
   if (i.aqi > SEVERE_AQI || (i.isTrap && i.aqi > 180)) return REGIME.SMOG;
   if (i.kind === 'fog' || (i.visibilityM != null && i.visibilityM < FOG_VISIBILITY_M)) return REGIME.FOG;
-  if (i.temp >= HEAT_C) return REGIME.HEAT;
+  if (isExtremeHeat(i.temp, i.feelsLike)) return REGIME.HEAT;
   if (i.aqi > 150 || i.pm25 > 90 || i.isTrap) return REGIME.HAZE;
   return REGIME.CLEAR;
 }

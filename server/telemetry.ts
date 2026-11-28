@@ -1,6 +1,7 @@
 import { calculateSubIndex } from '../src/utils/cpcbAqi.ts';
 import { getRoutineAdvice } from '../src/utils/airQualityAdvice.ts';
 import { mergeInsight } from '../src/utils/insightSchema.ts';
+import { buildHeatDay, isExtremeHeat } from '../src/utils/heat.ts';
 import { buildSchedule } from '../src/utils/mixingWindows.ts';
 import { chooseRegime, plantStateFor } from '../src/utils/plantRegime.ts';
 import { describeWeather } from '../src/utils/weatherCode.ts';
@@ -11,6 +12,8 @@ const CACHE_MS = 15 * 60 * 1000;
 const RETRY_AI_MS = 2 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 4000;
 const MAX_CACHE_ENTRIES = 500;
+
+const HEAT_ADVICE_MAX_AQI = 150;
 
 const cache = new Map<string, { data: unknown; expires: number }>();
 
@@ -40,7 +43,7 @@ interface AirResponse {
 
 interface WeatherResponse {
   current?: Current;
-  hourly?: { boundary_layer_height?: (number | null)[] };
+  hourly?: { boundary_layer_height?: (number | null)[]; apparent_temperature?: (number | null)[] };
   utc_offset_seconds?: number;
 }
 
@@ -48,9 +51,10 @@ export interface Telemetry {
   atmosphere: {
     pm25: number; pm10: number; no2: number; coMg: number; temp: number;
     humidity: number; windSpeed: number; precip: number; localHour: number;
-    condition: string; visibilityM: number | null; observedAt: string;
+    condition: string; visibilityM: number | null; observedAt: string; feelsLike: number;
   };
   mixingHeights: (number | null)[];
+  hourlyFeelsLike: (number | null)[];
   cpcbAqi: number;
   isTrap: boolean;
   isSolarWindow: boolean;
@@ -60,6 +64,15 @@ export interface Telemetry {
     routine: ReturnType<typeof getRoutineAdvice>;
     indoorHacks: { crBoxTargetAch: number; clearanceMinutes: number; dampMopping: string; exhaustTiming: string };
     impactLedger: { pm25SparedUg: number; cigarettesAvoided: number; explanation: string };
+  };
+}
+
+function heatRoutine(feelsLike: number, day: ReturnType<typeof buildHeatDay>): Telemetry['recommendations']['routine'] {
+  return {
+    headline: `Extreme heat. It feels like ${Math.round(feelsLike)}\u00B0C.`,
+    walkAdvice: `Avoid the sun ${day?.worstWindow ? `between ${day.worstWindow}` : 'in the afternoon'}. Keep curtains drawn, drink water often and rest in the shade.`,
+    safeWindowLabel: day?.saferWindow ?? 'Early morning or evening',
+    trapWindowLabel: day?.worstWindow ?? 'Afternoon',
   };
 }
 
@@ -85,7 +98,7 @@ export async function fetchTelemetry(lat: number, lon: number, withAi = true): P
 
   const [air, wx] = await Promise.all([
     getJson<AirResponse>(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,dust&timezone=auto`),
-    getJson<WeatherResponse>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,weather_code,visibility&hourly=boundary_layer_height&forecast_days=1&timezone=auto`),
+    getJson<WeatherResponse>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,precipitation,weather_code,visibility&hourly=boundary_layer_height,apparent_temperature&forecast_days=1&timezone=auto`),
   ]);
 
   const pm25 = num(air.current, 'pm2_5');
@@ -94,6 +107,7 @@ export async function fetchTelemetry(lat: number, lon: number, withAi = true): P
   const coMg = Number((num(air.current, 'carbon_monoxide') / 1000).toFixed(2));
   const dust = Number(air.current?.dust ?? 0);
   const temp = num(wx.current, 'temperature_2m');
+  const feelsLike = Number(wx.current?.apparent_temperature ?? temp);
   const humidity = num(wx.current, 'relative_humidity_2m');
   const windSpeed = num(wx.current, 'wind_speed_10m');
   const precip = num(wx.current, 'precipitation');
@@ -110,18 +124,20 @@ export async function fetchTelemetry(lat: number, lon: number, withAi = true): P
 
   const localHour = (new Date().getUTCHours() + Math.round((wx.utc_offset_seconds ?? 0) / 3600) + 24) % 24;
   const mixingHeights = wx.hourly?.boundary_layer_height ?? [];
+  const hourlyFeelsLike = wx.hourly?.apparent_temperature ?? [];
   const schedule = buildSchedule(mixingHeights, localHour);
   const nowSlot = schedule?.slots[localHour];
   const isTrap = nowSlot ? nowSlot.trap && cpcbAqi > 100 : false;
   const isSolarWindow = nowSlot ? nowSlot.best && cpcbAqi < 180 : false;
   const isNight = localHour >= 20 || localHour < 6;
 
-  const regime = chooseRegime({ aqi: cpcbAqi, pm25, temp, precip, dust, visibilityM, kind: weather.kind, isTrap, localHour });
+  const regime = chooseRegime({ aqi: cpcbAqi, pm25, temp, feelsLike, precip, dust, visibilityM, kind: weather.kind, isTrap, localHour });
   const plantState = plantStateFor(regime, { aqi: cpcbAqi, localHour });
 
   const payload: Telemetry = {
-    atmosphere: { pm25, pm10, no2, coMg, temp, humidity, windSpeed, precip, localHour, condition: weather.label, visibilityM, observedAt },
+    atmosphere: { pm25, pm10, no2, coMg, temp, humidity, windSpeed, precip, localHour, condition: weather.label, visibilityM, observedAt, feelsLike },
     mixingHeights,
+    hourlyFeelsLike,
     cpcbAqi,
     isTrap,
     isSolarWindow,
@@ -143,13 +159,17 @@ export async function fetchTelemetry(lat: number, lon: number, withAi = true): P
     },
   };
 
+  const heat = isExtremeHeat(temp, feelsLike) && cpcbAqi <= HEAT_ADVICE_MAX_AQI;
+  const heatDay = buildHeatDay(hourlyFeelsLike, localHour);
+  if (heat) payload.recommendations.routine = heatRoutine(feelsLike, heatDay);
+
   const ai = withAi ? await getInsight({
     aqi: cpcbAqi, pm25, pm10, no2, temp, humidity, windSpeed, precip, localHour, isTrap, isSolarWindow, regime: plantState.regimeName, condition: weather.label,
   }) : null;
   if (ai) {
     const t = mergeInsight(ai.insight, { aqi: cpcbAqi, actionPill: plantState.actionPill });
-    payload.plantState = { ...plantState, sentence: t.sentence, actionPill: t.actionPill };
-    payload.recommendations.routine = { ...payload.recommendations.routine, headline: t.headline, walkAdvice: t.advice };
+    payload.plantState = { ...plantState, sentence: t.sentence, actionPill: heat ? plantState.actionPill : t.actionPill };
+    if (!heat) payload.recommendations.routine = { ...payload.recommendations.routine, headline: t.headline, walkAdvice: t.advice };
     payload.insightSource = ai.provider;
   }
   // A short TTL when AI is configured but failed, so the next visitor retries soon.
@@ -166,6 +186,7 @@ export async function buildAskFacts(name: unknown, lat: number, lon: number) {
     pm25: t.atmosphere.pm25,
     pm10: t.atmosphere.pm10,
     temp: t.atmosphere.temp,
+    feelsLike: t.atmosphere.feelsLike,
     humidity: t.atmosphere.humidity,
     windSpeed: t.atmosphere.windSpeed,
     localHour: t.atmosphere.localHour,
