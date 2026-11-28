@@ -11,9 +11,13 @@ export interface RoutineContext {
   isTrap?: boolean;
   isSolarWindow?: boolean;
   isNight?: boolean;
+  bestWindow?: string | null;
+  worstWindow?: string | null;
 }
 
-export function getRoutineAdvice({ aqi, isTrap = false, isSolarWindow = false, isNight = false }: RoutineContext): RoutineAdvice {
+const startOf = (window?: string | null) => window?.split(' - ')[0] ?? null;
+
+export function getRoutineAdvice({ aqi, isTrap = false, isSolarWindow = false, isNight = false, bestWindow = null, worstWindow = null }: RoutineContext): RoutineAdvice {
   if (aqi > 300) {
     return {
       headline: 'Severe Air Emergency — Stay Indoors',
@@ -44,10 +48,10 @@ export function getRoutineAdvice({ aqi, isTrap = false, isSolarWindow = false, i
   if (aqi > 100) {
     return {
       headline: isTrap ? 'Morning Smog Trap Active' : 'Moderate Air — Short Outings Only',
-      safeWindowLabel: isSolarWindow ? '12:45 PM – 3:15 PM' : 'Wait for the midday solar lift',
-      trapWindowLabel: isTrap ? '6:00 AM – 10:30 AM' : 'Nothing to avoid',
+      safeWindowLabel: bestWindow ?? (isSolarWindow ? '12:45 PM – 3:15 PM' : 'Wait for the midday solar lift'),
+      trapWindowLabel: worstWindow ?? (isTrap ? '6:00 AM – 10:30 AM' : 'Nothing to avoid'),
       walkAdvice: isTrap
-        ? 'Delay walks until the 12:45 PM solar lift.'
+        ? `Delay walks until ${startOf(bestWindow) ?? 'the 12:45 PM solar lift'}.`
         : 'Moderate air. Short outdoor activity is okay; avoid rush-hour traffic.',
     };
   }
@@ -64,10 +68,10 @@ export function getRoutineAdvice({ aqi, isTrap = false, isSolarWindow = false, i
   // 51–100 keeps the solar-window/trap nuance from the diurnal model.
   return {
     headline: isTrap ? 'Morning Smog Trap Active' : isSolarWindow ? 'Optimal Solar Ventilation Window' : 'Satisfactory Air',
-    safeWindowLabel: isSolarWindow ? '12:45 PM – 3:15 PM' : 'Today',
-    trapWindowLabel: isTrap ? '6:00 AM – 10:30 AM' : 'Nothing to avoid',
+    safeWindowLabel: bestWindow ?? (isSolarWindow ? '12:45 PM – 3:15 PM' : 'Today'),
+    trapWindowLabel: worstWindow ?? (isTrap ? '6:00 AM – 10:30 AM' : 'Nothing to avoid'),
     walkAdvice: isTrap
-      ? 'Delay walks until 12:45 PM solar lift.'
+      ? `Delay walks until ${startOf(bestWindow) ?? '12:45 PM'}.`
       : isNight
         ? 'Air is calm; light evening stroll is fine.'
         : 'Air is acceptable for normal daytime activity.',

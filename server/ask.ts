@@ -18,6 +18,7 @@ export interface AskFacts {
   windSpeed: number;
   localHour: number;
   precip: number;
+  condition: string;
   month: string;
   bestTime: string;
   worstTime: string;

@@ -38,7 +38,8 @@ export function offlinePayload(place: Place): LivePayload | null {
   const frost = p.regimeIdx === FROST_REGIME;
   return {
     cpcbAqi: p.aqi,
-    atmosphere: { pm25: p.pm25, pm10: p.pm10, no2: p.no2, temp: p.temp, humidity: p.humidity, windSpeed: p.wind },
+    atmosphere: { pm25: p.pm25, pm10: p.pm10, no2: p.no2, temp: p.temp, humidity: p.humidity, windSpeed: p.wind, localHour: new Date().getHours(), condition: 'Saved sample' },
+    mixingHeights: [],
     plantState: {
       droop: severe ? 0.75 : frost ? 0.25 : -0.18,
       turgor: severe ? 35 : 96,

@@ -22,6 +22,7 @@ export interface InsightFacts {
   isTrap: boolean;
   isSolarWindow: boolean;
   regime: string;
+  condition?: string;
 }
 
 export const INSIGHT_SYSTEM = `You write the on-screen text of a living-plant widget that shows local air quality to ordinary people aged 10 to 80.
@@ -34,7 +35,7 @@ Return JSON only: {"sentence":"","actionPill":"","headline":"","advice":""}
 If AQI is above 200 never suggest going outside or opening windows.`;
 
 export function buildInsightPrompt(f: InsightFacts): string {
-  return `AQI ${f.aqi}; fine dust PM2.5 ${f.pm25}, PM10 ${f.pm10}, NO2 ${f.no2} ug/m3; ${f.temp}C; humidity ${f.humidity}%; wind ${f.windSpeed} km/h; rain ${f.precip} mm; local hour ${f.localHour}; morning smog trap ${f.isTrap ? 'yes' : 'no'}; clean midday window ${f.isSolarWindow ? 'yes' : 'no'}; weather mood ${f.regime}.`;
+  return `AQI ${f.aqi}; fine dust PM2.5 ${f.pm25}, PM10 ${f.pm10}, NO2 ${f.no2} ug/m3; ${f.temp}C; humidity ${f.humidity}%; wind ${f.windSpeed} km/h; rain ${f.precip} mm; sky ${f.condition ?? 'unknown'}; local hour ${f.localHour}; morning smog trap ${f.isTrap ? 'yes' : 'no'}; clean midday window ${f.isSolarWindow ? 'yes' : 'no'}; weather mood ${f.regime}.`;
 }
 
 /** Hazardous air keeps the rule-based action so a model slip can never say "go outside". */
