@@ -95,9 +95,11 @@ export function rateLimited(ip: string, max = 8, windowMs = 60_000): boolean {
   return recent.length > max;
 }
 
+const decode = (s: string) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
 const clean = (value: unknown, max: number): string => {
   const scan = sanitizeAndGuardPrompt(String(value ?? ''), max);
-  return scan.isSafe ? scan.sanitizedText.trim() : '';
+  return scan.isSafe ? decode(scan.sanitizedText).trim() : '';
 };
 
 export async function answerQuestion(
@@ -110,9 +112,10 @@ export async function answerQuestion(
   const scan = sanitizeAndGuardPrompt(String(rawQuestion ?? ''), 200);
   if (!scan.sanitizedText.trim()) return { error: 'Please type a question.' };
   if (!scan.isSafe) return { error: 'That question could not be processed. Please rephrase it.' };
+  const question = decode(scan.sanitizedText);
 
   const lifestyle = clean(ctx.lifestyle, 300);
-  const profile: Profile = PROFILES.find((p) => p === rawProfile) ?? inferProfile(`${scan.sanitizedText} ${lifestyle}`);
+  const profile: Profile = PROFILES.find((p) => p === rawProfile) ?? inferProfile(`${question} ${lifestyle}`);
   const language = LANGUAGES.find((l) => l === rawLanguage) ?? 'the same language the user asked in';
   const floor = ruleVerdict(facts.aqi, profile);
   const risks = environmentRisks({ temp: facts.temp, humidity: facts.humidity, precip: facts.precip, aqi: facts.aqi });
@@ -121,7 +124,7 @@ export async function answerQuestion(
   const ai = await generateJson(
     SYSTEM,
     [
-      ...(/indoor|inside|flat|apartment|house|home|room|purifier|kitchen/i.test(scan.sanitizedText) ? ['TOPIC: INDOOR AIR. Reply with exactly 2 items from INDOOR_HACKS fitted to their situation. Any technique not listed there (showers, bowls of water, humidifiers, fans) is wrong.'] : []),
+      ...(/indoor|inside|flat|apartment|house|home|room|purifier|kitchen/i.test(question) ? ['TOPIC: INDOOR AIR. Reply with exactly 2 items from INDOOR_HACKS fitted to their situation. Any technique not listed there (showers, bowls of water, humidifiers, fans) is wrong.'] : []),
       `FACTS: ${JSON.stringify(facts)}`,
       `SEASON: ${ctx.season}`,
       `COMMUNITY: ${summaryForPrompt(ctx.community)}`,
@@ -131,7 +134,7 @@ export async function answerQuestion(
       `RISKS: ${JSON.stringify(risks)}`,
       `PERSON: ${PROFILE_TEXT[profile]}`,
       `LANGUAGE: ${language}`,
-      `QUESTION: ${scan.sanitizedText}`,
+      `QUESTION: ${question}`,
     ].join('\n'),
     (d) => typeof (d as { answer?: unknown })?.answer === 'string' && (d as { answer: string }).answer.length > 0,
     8000,
