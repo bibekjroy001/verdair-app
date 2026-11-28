@@ -9,6 +9,9 @@ import { NeighbourhoodCard, type Nearby } from './components/NeighbourhoodCard';
 import { PlantVoice } from './components/PlantVoice';
 import type { LivePayload, Place } from './types';
 import { toReading } from './utils/airReading';
+import { heatForecast } from './utils/forecastBars';
+import { mixingForecast } from './utils/forecastBars';
+import { buildHeatDay, isExtremeHeat } from './utils/heat';
 import { buildSchedule } from './utils/mixingWindows';
 import { offlinePayload } from './utils/offlineFallback';
 import { REGIME } from './utils/plantRegime';
@@ -24,6 +27,21 @@ interface Live {
   payload: LivePayload;
   source: string;
   name: string;
+}
+
+function pickForecast(p: LivePayload, aqi: number) {
+  const { localHour, temp, feelsLike } = p.atmosphere;
+  const heat = isExtremeHeat(temp, feelsLike ?? temp) ? buildHeatDay(p.hourlyFeelsLike ?? [], localHour) : null;
+  if (heat) return heatForecast(heat);
+  const schedule = buildSchedule(p.mixingHeights, localHour);
+  return schedule ? mixingForecast(schedule, aqi) : null;
+}
+
+const COLD_NIGHT_C = 15;
+
+function hasColdNights(p: LivePayload): boolean {
+  const feels = (p.hourlyFeelsLike ?? []).filter((v): v is number => v != null);
+  return feels.length === 0 || Math.min(...feels) <= COLD_NIGHT_C;
 }
 
 async function fetchLive(place: Place): Promise<LivePayload | null> {
@@ -114,7 +132,7 @@ export default function App() {
   useEffect(syncPlant, [syncPlant]);
 
   const reading = live ? toReading(live.payload) : null;
-  const schedule = live ? buildSchedule(live.payload.mixingHeights, live.payload.atmosphere.localHour) : null;
+  const forecast = live && reading ? pickForecast(live.payload, reading.aqi) : null;
 
   return (
     <div
@@ -152,6 +170,7 @@ export default function App() {
               isLoading={isLoading}
               locationName={live.name}
               condition={live.payload.atmosphere.condition}
+              feelsLike={live.payload.atmosphere.feelsLike}
             />
             <TodayCard routine={live.payload.recommendations.routine} />
 
@@ -172,7 +191,7 @@ export default function App() {
                 <DetailCards indoorHacks={live.payload.recommendations.indoorHacks} impactLedger={live.payload.recommendations.impactLedger} winter={winter} />
                 <AqiRadar reading={reading} />
                 <NeighbourhoodCard nearby={nearby} onReport={() => setIsReportOpen(true)} />
-                {schedule && <InversionTimeline schedule={schedule} aqi={reading.aqi} winter={winter && live.payload.plantState.regimeIndex !== REGIME.DUST} />}
+                {forecast && <InversionTimeline forecast={forecast} winterNote={winter && reading.aqi > 100 && live.payload.plantState.regimeIndex !== REGIME.DUST && hasColdNights(live.payload)} />}
                 <p className="text-xs text-zinc-600 dark:text-zinc-400 text-center">
                   Readings from Open-Meteo. Advice is {live.source === 'rules' ? 'rule-based' : 'written by AI'}.
                 </p>

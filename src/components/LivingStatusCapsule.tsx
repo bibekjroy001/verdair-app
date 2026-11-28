@@ -10,6 +10,7 @@ interface LivingStatusCapsuleProps {
   isLoading: boolean;
   locationName: string;
   condition: string;
+  feelsLike?: number;
 }
 
 const TONE: Record<AqiTone, string> = {
@@ -19,7 +20,7 @@ const TONE: Record<AqiTone, string> = {
   severe: 'text-red-800 dark:text-red-400',
 };
 
-export const LivingStatusCapsule: React.FC<LivingStatusCapsuleProps> = ({ plantState, aqi, temp, observedAt, isLoading, locationName, condition }) => {
+export const LivingStatusCapsule: React.FC<LivingStatusCapsuleProps> = ({ plantState, aqi, temp, observedAt, isLoading, locationName, condition, feelsLike }) => {
   const { label, tone } = plainAqiLabel(aqi);
   const localTime = observedAt?.slice(11, 16);
 
@@ -31,7 +32,7 @@ export const LivingStatusCapsule: React.FC<LivingStatusCapsuleProps> = ({ plantS
         {plantState.sentence}
       </p>
       <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400" aria-live="polite">
-        AQI {aqi} &middot; {Math.round(temp)}&deg;C &middot; {condition} &middot; {isLoading ? 'Updating\u2026' : localTime ? `As of ${localTime} local time` : ''}
+        AQI {aqi} &middot; {Math.round(temp)}&deg;C{feelsLike != null && Math.abs(feelsLike - temp) >= 3 ? ` (feels ${Math.round(feelsLike)}\u00B0C)` : ''} &middot; {condition} &middot; {isLoading ? 'Updating\u2026' : localTime ? `As of ${localTime} local time` : ''}
       </p>
     </section>
   );

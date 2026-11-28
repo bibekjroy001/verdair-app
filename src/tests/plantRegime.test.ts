@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseRegime, plantStateFor, REGIME, type RegimeInput } from '../utils/plantRegime';
 
-const base: RegimeInput = { aqi: 40, pm25: 10, temp: 22, precip: 0, dust: 5, visibilityM: 20000, kind: 'clear', isTrap: false, localHour: 12 };
+const base: RegimeInput = { aqi: 40, pm25: 10, temp: 22, feelsLike: 22, precip: 0, dust: 5, visibilityM: 20000, kind: 'clear', isTrap: false, localHour: 12 };
 const pick = (o: Partial<RegimeInput>) => chooseRegime({ ...base, ...o });
 
 describe('chooseRegime', () => {
@@ -11,7 +11,8 @@ describe('chooseRegime', () => {
     expect(pick({ precip: 0.2 })).toBe(REGIME.RAIN);
     expect(pick({ kind: 'fog', visibilityM: 300 })).toBe(REGIME.FOG);
     expect(pick({ visibilityM: 500 })).toBe(REGIME.FOG);
-    expect(pick({ temp: 38 })).toBe(REGIME.HEAT);
+    expect(pick({ temp: 38, feelsLike: 38 })).toBe(REGIME.HEAT);
+    expect(pick({ temp: 33, feelsLike: 40 })).toBe(REGIME.HEAT);
     expect(pick({ dust: 200 })).toBe(REGIME.DUST);
     expect(pick({ temp: -6 })).toBe(REGIME.FROST);
     expect(pick({ kind: 'snow', temp: 2 })).toBe(REGIME.FROST);
