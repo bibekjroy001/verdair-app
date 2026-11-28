@@ -20,3 +20,10 @@ initBotId({
     { path: '/api/community/report', method: 'POST' },
   ],
 });
+
+// Reports are shared on the server now; drop the old per-device copy that still named earlier cities.
+try {
+  localStorage.removeItem('verdair_incident_reports');
+} catch {
+  // storage unavailable
+}

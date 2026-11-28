@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { validateIncidentReport } from '../utils/security';
-import { FOCUS, INPUT } from './ui';
+import { FOCUS } from './ui';
 import { REPORT_CATEGORIES as CATEGORIES } from '../utils/communityCategories';
 
 interface CitizenReportModalProps {
@@ -11,35 +10,14 @@ interface CitizenReportModalProps {
   onSubmitted: () => void;
 }
 
-export interface IncidentReport {
-  id: string;
-  category: string;
-  categoryLabel: string;
-  location: string;
-  notes: string;
-  timestamp: string;
-}
+const THANKS_MS = 1200;
 
-
-const STORAGE_KEY = 'verdair_incident_reports';
-
-function loadReports(): IncidentReport[] {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-  } catch {
-    return [];
-  }
-}
-
+/** Mounted fresh for every place (see the key in App), so nothing chosen carries over to another city. */
 export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, onClose, currentLocationName, coords, onSubmitted }) => {
-  const [category, setCategory] = useState('waste_burning');
-  const [typedLocation, setTypedLocation] = useState<string | null>(null);
-  const locationText = typedLocation ?? currentLocationName;
-  const [notes, setNotes] = useState('');
+  const [category, setCategory] = useState<string>(CATEGORIES[0].id);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
-  const [reports, setReports] = useState<IncidentReport[]>(loadReports);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -53,16 +31,11 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
-    const check = validateIncidentReport({ category, notes, location: locationText });
-    if (!check.valid) {
-      setError(check.error || 'Please check your report and try again.');
-      return;
-    }
-    setError('');
     if (!coords) {
       setError('Pick a city first.');
       return;
     }
+    setError('');
     setSending(true);
     try {
       const res = await fetch('/api/community/report', {
@@ -78,27 +51,11 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
     }
     setSending(false);
     onSubmitted();
-    const report: IncidentReport = {
-      id: `rep_${Date.now()}`,
-      category,
-      categoryLabel: CATEGORIES.find((c) => c.id === category)?.label ?? 'Smoke report',
-      location: locationText.trim() || currentLocationName,
-      notes: check.cleanNotes || 'Active smoke or burning seen.',
-      timestamp: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
-    };
-    const next = [report, ...reports].slice(0, 15);
-    setReports(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // storage full or blocked; the report still shows in this session
-    }
     setSaved(true);
     setTimeout(() => {
       setSaved(false);
-      setNotes('');
       onClose();
-    }, 1200);
+    }, THANKS_MS);
   };
 
   return (
@@ -112,7 +69,9 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="report-title" className="text-base font-bold text-zinc-900 dark:text-zinc-50">Report smoke or burning</h2>
-            <p className="text-sm text-zinc-700 dark:text-zinc-400">Your report is shared anonymously with neighbours for 24 hours.</p>
+            <p className="text-sm text-zinc-700 dark:text-zinc-400">
+              For <span className="font-semibold">{currentLocationName}</span>. Shared anonymously with neighbours for 24 hours.
+            </p>
           </div>
           <button
             type="button"
@@ -152,30 +111,6 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
               </div>
             </fieldset>
 
-            <div>
-              <label htmlFor="report-place" className="block text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-1">Where?</label>
-              <input
-                id="report-place"
-                type="text"
-                value={locationText}
-                onChange={(e) => setTypedLocation(e.target.value)}
-                placeholder="Landmark or street"
-                className={INPUT}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="report-notes" className="block text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-1">Details (optional)</label>
-              <textarea
-                id="report-notes"
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="What is burning, and for how long?"
-                className={`${INPUT} resize-none`}
-              />
-            </div>
-
             {error && <p role="alert" className="text-sm text-red-800 dark:text-red-300">{error}</p>}
 
             <div className="flex justify-end gap-2">
@@ -188,23 +123,13 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
               </button>
               <button
                 type="submit"
-                className={`px-4 py-2 rounded-full text-sm font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 ${FOCUS}`}
+                disabled={sending}
+                className={`px-4 py-2 rounded-full text-sm font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 disabled:opacity-60 ${FOCUS}`}
               >
-                {sending ? 'Sending…' : 'Send report'}
+                {sending ? 'Sending\u2026' : 'Send report'}
               </button>
             </div>
           </form>
-        )}
-
-        {reports.length > 0 && (
-          <div className="mt-5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <h3 className="text-xs font-semibold text-emerald-800 dark:text-emerald-400 mb-1">Your recent reports</h3>
-            <ul className="text-sm text-zinc-700 dark:text-zinc-300 space-y-0.5">
-              {reports.slice(0, 3).map((r) => (
-                <li key={r.id} className="truncate">{r.categoryLabel} · {r.location} · {r.timestamp}</li>
-              ))}
-            </ul>
-          </div>
         )}
       </div>
     </div>

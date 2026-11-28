@@ -196,7 +196,7 @@ export default function App() {
                 <DetailCards indoorHacks={live.payload.recommendations.indoorHacks} impactLedger={live.payload.recommendations.impactLedger} winter={winter} />
                 <AqiRadar reading={reading} />
                 <NeighbourhoodCard nearby={nearby} onReport={() => setIsReportOpen(true)} />
-                {forecast && <InversionTimeline forecast={forecast} winterNote={winter && reading.aqi > 100 && live.payload.plantState.regimeIndex !== REGIME.DUST && hasColdNights(live.payload)} />}
+                {forecast && <InversionTimeline key={live.name} forecast={forecast} winterNote={winter && reading.aqi > 100 && live.payload.plantState.regimeIndex !== REGIME.DUST && hasColdNights(live.payload)} />}
                 <p className="text-xs text-zinc-600 dark:text-zinc-400 text-center">
                   Readings from Open-Meteo. Advice is {live.source === 'rules' ? 'rule-based' : 'written by AI'}.
                 </p>
@@ -216,6 +216,7 @@ export default function App() {
       </main>
 
       <CitizenReportModal
+        key={place ? `${place.lat},${place.lon}` : 'none'}
         isOpen={isReportOpen}
         onClose={() => setIsReportOpen(false)}
         currentLocationName={place?.name ?? ''}

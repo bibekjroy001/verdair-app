@@ -20,11 +20,15 @@ const HINT: Record<Phase, string> = {
 
 export const PlantVoice: React.FC<Props> = ({ location, children }) => {
   const [phase, setPhase] = useState<Phase>('idle');
-  const [notice, setNotice] = useState('');
-  const [answer, setAnswer] = useState('');
+  const [msg, setMsg] = useState({ key: '', notice: '', answer: '' });
   const [lifestyle, setLifestyle] = useLifestyle();
   const recordingRef = useRef<Recording | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const placeKey = location ? `${location.lat},${location.lon}` : '';
+  const current = msg.key === placeKey ? msg : { notice: '', answer: '' };
+  const setNotice = useCallback((notice: string) => setMsg((m) => ({ key: placeKey, notice, answer: m.key === placeKey ? m.answer : '' })), [placeKey]);
+  const setAnswer = useCallback((answer: string) => setMsg((m) => ({ key: placeKey, answer, notice: m.key === placeKey ? m.notice : '' })), [placeKey]);
 
   const stopSpeaking = useCallback(() => {
     audioRef.current?.pause();
@@ -34,7 +38,7 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
   useEffect(() => () => {
     recordingRef.current?.stop();
     stopSpeaking();
-  }, [stopSpeaking]);
+  }, [placeKey, stopSpeaking]);
 
   const speak = useCallback((text: string, wavBase64: string | null) => {
     const done = () => setPhase('idle');
@@ -72,7 +76,7 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
       setNotice(e instanceof Error ? e.message : 'I could not answer that.');
       setPhase('idle');
     }
-  }, [location, speak, lifestyle, setLifestyle]);
+  }, [location, speak, lifestyle, setLifestyle, setAnswer, setNotice]);
 
   const onTap = async () => {
     if (phase === 'speaking') {
@@ -117,9 +121,9 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
             <span aria-hidden="true" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 rounded-full border-2 border-emerald-600/60 animate-ping" />
           )}
         </button>
-        <p aria-live="polite" className="pointer-events-none absolute bottom-3 inset-x-0 text-center text-sm font-medium text-zinc-600 dark:text-zinc-400">{notice || HINT[phase]}</p>
+        <p aria-live="polite" className="pointer-events-none absolute bottom-3 inset-x-0 text-center text-sm font-medium text-zinc-600 dark:text-zinc-400">{current.notice || HINT[phase]}</p>
       </div>
-      <p aria-live="polite" className="sr-only">{answer}</p>
+      <p aria-live="polite" className="sr-only">{current.answer}</p>
       {lifestyle && (
         <p className="mt-2 px-4 text-center text-xs text-zinc-600 dark:text-zinc-400">
           Remembering: {lifestyle}{' '}
