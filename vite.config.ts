@@ -15,6 +15,12 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    exclude: ['**/node_modules/**', 'legacy/**', 'deploy-plant/**', 'GitHub/**'],
+    exclude: ['**/node_modules/**', 'GitHub/**'],
+    coverage: {
+      provider: 'v8',
+      thresholds: { statements: 98, branches: 94, functions: 98, lines: 99 },
+      include: ['src/**', 'server/**'],
+      exclude: ['**/*.test.ts', '**/*.test.tsx', 'server/testHelpers.ts', 'src/tests/**', 'src/main.tsx', 'server/index.ts', 'server/vercel.ts', 'src/types.ts'],
+    },
   },
 })
