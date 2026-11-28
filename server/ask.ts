@@ -56,11 +56,29 @@ const SYSTEM = `You are AeroGuard's air-quality advisor. Answer the user's quest
 Never invent readings, cities or health claims. Be specific: mention the actual AQI or time window that drives your answer.
 HEALTH or disease questions: name the 2 most likely diseases from RISKS that are realistic for this place and month (if RISKS is short, add diseases typical for this region and month), say why this weather favours them, then give 2 quick ways to stay protected. Say these are risks from today's conditions, not reports of an outbreak. Never diagnose; for fever or severe symptoms say to see a doctor.
 ROUTINE, commuting, cooking, heating or "what should I change" questions: give one low-emission routine that fits their lifestyle (use PROFILE), today's AQI and time windows, one sustainable alternative, and the direct impact using TRANSPORT_G_CO2_PER_KM (say the distance you assumed and that figures are estimates). Use ONLY those figures for emissions; for cooking or heating give no numbers, only the direction (LPG or induction instead of burning wood). If SEASON says winter smog, warm-up advice must avoid burning anything: layers, electric heater, hot-water bottle.
+INDOOR air questions: pick the 2 most useful items from INDOOR_HACKS for their situation and say them plainly; invent no other indoor techniques.
+COMMUNITY or group questions (society, school, workplace): give 2 concrete shared actions with the effect on exposure; do not invent numbers.
 NEIGHBOURHOOD questions ("what is happening near me"): use COMMUNITY, always say these are unverified reports from neighbours, and say plainly when there are none.
 If the person reports smoke, burning, dust or fumes they can see, set "report" to one of waste_burning, diesel_genset, construction_dust, vehicular_idling, industrial_smoke, and reply with exactly one short sentence saying thanks and that you have shared it with their neighbours. Never promise that authorities will act.
 If the person tells you about their lifestyle (commute, cooking fuel, heating, household members), set "remember" to one short line (max 200 characters) that merges it with PROFILE and contains only facts the person said (no advice, no opinions). Otherwise omit "remember".
 This will be read aloud: max 2 short sentences and under 45 words in total (up to 3 sentences and 55 words for routine or lifestyle questions), no lists, no symbols, no markdown, plain words. If the question is not about air, weather, health, disease risk or daily habits, say you can only help with air quality and health.
 Reply as JSON: {"answer": string, "verdict": "go" | "caution" | "avoid", "remember"?: string, "report"?: string}. Write "answer" in the requested language.`;
+
+const INDOOR_HACKS = [
+  'Build a Corsi-Rosenthal box: a box fan with four furnace filters, clears most dust from a room in about 12 minutes',
+  'Wet-mop floors and wipe surfaces with a damp cloth; never dry-sweep, it lifts dust back into the air',
+  'Seal door and window gaps with tape or rolled towels, and keep windows shut during the morning smog hours',
+  'Run the kitchen fan before lighting the stove, and cook with the fan on',
+  'No incense, mosquito coils, candles or burning anything indoors',
+];
+
+const DUBIOUS = /bowl of water|hot shower|steam|humidifier|water near|essential oil|salt lamp|houseplant/i;
+const dropDubious = (text: string): string => {
+  const kept = (text.match(/[^.!?\u0964]+[.!?\u0964]+/g) ?? [text]).filter((s) => !DUBIOUS.test(s));
+  return kept.length ? kept.join(' ').trim() : text;
+};
+
+const maxSentences = (text: string, n: number) => (text.match(/[^.!?\u0964]+[.!?\u0964]+/g) ?? [text]).slice(0, n).join(' ').trim();
 
 function trimToSentence(text: string, max: number): string {
   if (text.length <= max) return text;
@@ -103,6 +121,7 @@ export async function answerQuestion(
   const ai = await generateJson(
     SYSTEM,
     [
+      ...(/indoor|inside|flat|apartment|house|home|room|purifier|kitchen/i.test(scan.sanitizedText) ? ['TOPIC: INDOOR AIR. Use ONLY INDOOR_HACKS.'] : []),
       `FACTS: ${JSON.stringify(facts)}`,
       `SEASON: ${ctx.season}`,
       `COMMUNITY: ${summaryForPrompt(ctx.community)}`,
@@ -123,7 +142,7 @@ export async function answerQuestion(
   const verdict = RANK[aiVerdict] >= RANK[floor] ? aiVerdict : floor;
   const remember = clean(data.remember, 200);
   return {
-    answer: trimToSentence(data.answer, 900),
+    answer: maxSentences(dropDubious(trimToSentence(data.answer, 900)), 3),
     verdict,
     source: ai.provider,
     facts,
