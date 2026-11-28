@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hyperrealistic Potted Plant</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #ffffff; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #info {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    color: rgba(30, 40, 30, 0.6); font-size: 13px; font-weight: 500; letter-spacing: 0.04em;
+    background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(8px);
+    padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(0,0,0,0.06);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+    pointer-events: none;
+  }
+  #loading {
+    position: fixed; inset: 0; background: #ffffff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #2c3e2e; gap: 16px; z-index: 100;
+  }
+  #loading h2 { font-size: 16px; font-weight: 500; opacity: 0.85; }
+  #bar-wrap { width: 180px; height: 3px; background: rgba(0,0,0,0.06); border-radius: 3px; overflow: hidden; }
+  #bar { height: 100%; background: #4cae69; border-radius: 3px; width: 0%; transition: width 0.3s ease; }
+</style>
+</head>
+<body>
+<div id="loading">
+  <h2>Rendering botanical scene…</h2>
+  <div id="bar-wrap"><div id="bar"></div></div>
+</div>
+<div id="info">Drag to rotate 360° · Scroll to zoom · Double-click to reset</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── Renderer ────────────────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+// ── Scene & Camera ───────────────────────────────────────────────────────────
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff); // Pure clean white studio background
+
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 50);
+camera.position.set(0, 1.4, 5.6);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.15, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.minDistance = 1.2;
+controls.maxDistance = 9.0;
+controls.maxPolarAngle = Math.PI / 2.05;
+controls.update();
+
+renderer.domElement.addEventListener('dblclick', () => {
+  camera.position.set(0, 1.4, 5.6);
+  controls.target.set(0, 1.15, 0);
+});
+
+const setBar = (p) => {
+  const bar = document.getElementById('bar');
+  if (bar) bar.style.width = p + '%';
+};
+
+// ── Natural Studio Lighting ──────────────────────────────────────────────────
+const sunLight = new THREE.DirectionalLight(0xfffaed, 2.2);
+sunLight.position.set(3.5, 6, 3);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 0.5;
+sunLight.shadow.camera.far = 15;
+sunLight.shadow.camera.top = 2.5;
+sunLight.shadow.camera.bottom = -1.5;
+sunLight.shadow.camera.left = -2;
+sunLight.shadow.camera.right = 2;
+sunLight.shadow.bias = -0.0001;
+sunLight.shadow.radius = 3;
+scene.add(sunLight);
+
+// Soft natural skylight / ambient
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe2e8e0, 1.3);
+scene.add(hemiLight);
+
+// Subtle rim fill
+const rimLight = new THREE.DirectionalLight(0xe8f4ea, 0.8);
+rimLight.position.set(-3, 3, -2.5);
+scene.add(rimLight);
+
+// ── Soft Contact Shadow Floor (No table, just invisible catcher) ──────────────
+const shadowPlaneGeo = new THREE.PlaneGeometry(12, 12);
+const shadowPlaneMat = new THREE.ShadowMaterial({ opacity: 0.14 });
+const shadowPlane = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
+shadowPlane.rotation.x = -Math.PI / 2;
+shadowPlane.position.y = 0.001;
+shadowPlane.receiveShadow = true;
+scene.add(shadowPlane);
+
+// ── Ceramic / Terracotta Pot ─────────────────────────────────────────────────
+function buildModernPot() {
+  const group = new THREE.Group();
+
+  // Ceramic matte pot texture with subtle speckled clay texture
+  const potCanvas = document.createElement('canvas');
+  potCanvas.width = potCanvas.height = 512;
+  const pc = potCanvas.getContext('2d');
+  
+  // Modern terracotta warm clay gradient
+  const grad = pc.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#c76e4c');
+  grad.addColorStop(0.5, '#b9603f');
+  grad.addColorStop(1, '#9b4728');
+  pc.fillStyle = grad;
+  pc.fillRect(0, 0, 512, 512);
+
+  // Micro earthenware grit
+  for (let i = 0; i < 3000; i++) {
+    const v = Math.random() > 0.5 ? 255 : 0;
+    pc.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.04})`;
+    pc.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
+  }
+
+  const potTex = new THREE.CanvasTexture(potCanvas);
+  const potMat = new THREE.MeshStandardMaterial({
+    map: potTex,
+    roughness: 0.72,
+    metalness: 0.02
+  });
+
+  // Modern sleek cylinder/conical pot shape
+  const potH = 0.85;
+  const pts = [];
+  const profile = [
+    [0.34, 0.0],
+    [0.35, 0.03],
+    [0.40, 0.3],
+    [0.45, 0.65],
+    [0.47, potH - 0.04],
+    [0.49, potH - 0.01],
+    [0.485, potH],
+    [0.44, potH],
+    [0.43, potH - 0.12]
+  ];
+  for (const [x, y] of profile) pts.push(new THREE.Vector2(x, y));
+  
+  const potGeo = new THREE.LatheGeometry(pts, 64);
+  const potMesh = new THREE.Mesh(potGeo, potMat);
+  potMesh.castShadow = true;
+  potMesh.receiveShadow = true;
+  group.add(potMesh);
+
+  // Soil
+  const soilCanvas = document.createElement('canvas');
+  soilCanvas.width = soilCanvas.height = 256;
+  const sc = soilCanvas.getContext('2d');
+  sc.fillStyle = '#1e140d';
+  sc.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1800; i++) {
+    const c = Math.random() > 0.6 ? '#322013' : Math.random() > 0.3 ? '#150c06' : '#281a10';
+    sc.fillStyle = c;
+    sc.beginPath();
+    sc.arc(Math.random() * 256, Math.random() * 256, Math.random() * 2.5 + 0.5, 0, Math.PI * 2);
+    sc.fill();
+  }
+  const soilTex = new THREE.CanvasTexture(soilCanvas);
+  const soilMat = new THREE.MeshStandardMaterial({
+    map: soilTex,
+    roughness: 0.95,
+    metalness: 0.0
+  });
+  const soilMesh = new THREE.Mesh(new THREE.CircleGeometry(0.44, 48), soilMat);
+  soilMesh.rotation.x = -Math.PI / 2;
+  soilMesh.position.y = potH - 0.05;
+  soilMesh.receiveShadow = true;
+  group.add(soilMesh);
+
+  return { group, soilHeight: potH - 0.05 };
+}
+
+// ── Realistic Organic Leaf Shape (Monstera / Ficus blend with natural curvature) ──
+function createRealisticLeafGeometry(length, width) {
+  const segX = 16;
+  const segY = 28;
+  const geo = new THREE.PlaneGeometry(width, length, segX, segY);
+  geo.translate(0, length / 2, 0); // origin at petiole base
+
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const origX = pos.getX(i);
+    const origY = pos.getY(i);
+    // Clamp v strictly between 0 and 1 to prevent NaN from Math.pow on negative values
+    const v = Math.min(Math.max(origY / length, 0.0001), 1.0);
+    const halfW = Math.max(width * 0.5, 0.0001);
+    const u = Math.min(Math.max(origX / halfW, -1.0), 1.0);
+
+    // Natural leaf contour: slender base, wide center, elegant tapered tip
+    const taper = Math.sin(Math.pow(v, 0.65) * Math.PI);
+    const clampedTaper = Math.max(taper, 0.02);
+    pos.setX(i, origX * clampedTaper);
+
+    // V-gutter fold along midrib
+    const fold = -Math.pow(Math.abs(u), 1.5) * (width * 0.18) * clampedTaper;
+
+    // Organic longitudinal droop arch
+    const droop = -Math.pow(v, 1.8) * (length * 0.22);
+
+    pos.setZ(i, fold + droop);
+  }
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// ── Botanical Leaf Texture (Translucent Cellular Venation) ───────────────────
+function createBotanicalLeafMaterial(isNewLeaf = false) {
+  const lc = document.createElement('canvas');
+  lc.width = 512;
+  lc.height = 1024;
+  const ctx = lc.getContext('2d');
+
+  // Realistic chlorophyll gradient
+  const baseGrad = ctx.createLinearGradient(256, 1024, 256, 0);
+  if (isNewLeaf) {
+    baseGrad.addColorStop(0, '#589e3f');
+    baseGrad.addColorStop(0.4, '#6db84e');
+    baseGrad.addColorStop(1, '#7ec958');
+  } else {
+    baseGrad.addColorStop(0, '#1c4a22');
+    baseGrad.addColorStop(0.5, '#28632e');
+    baseGrad.addColorStop(1, '#34783b');
+  }
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, 512, 1024);
+
+  // Micro leafy texture
+  for (let i = 0; i < 4000; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.035})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 1024, 2, 2);
+  }
+
+  // Pale Main midrib vein
+  ctx.strokeStyle = isNewLeaf ? '#9ddb7d' : '#458548';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(256, 1024);
+  ctx.quadraticCurveTo(256, 500, 256, 10);
+  ctx.stroke();
+
+  // Secondary side veins branching naturally
+  const numVeins = 12;
+  for (let side = -1; side <= 1; side += 2) {
+    for (let i = 1; i <= numVeins; i++) {
+      const startY = 1024 - (i / (numVeins + 2)) * 960;
+      const angle = 0.55 + (i / numVeins) * 0.25;
+      const length = 110 + Math.sin((i / numVeins) * Math.PI) * 110;
+      ctx.strokeStyle = isNewLeaf ? 'rgba(165,225,140,0.45)' : 'rgba(80,145,85,0.4)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(256, startY);
+      ctx.quadraticCurveTo(
+        256 + side * length * 0.5, startY - 30,
+        256 + side * length, startY - 75
+      );
+      ctx.stroke();
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(lc);
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+
+  return new THREE.MeshStandardMaterial({
+    map: texture,
+    roughness: 0.38, // Waxy healthy leaf sheen
+    metalness: 0.05,
+    side: THREE.DoubleSide
+  });
+}
+
+// ── Organic Botanical Stem Material ──────────────────────────────────────────
+const stemMat = new THREE.MeshStandardMaterial({
+  color: 0x3d743a,
+  roughness: 0.5,
+  metalness: 0.03
+});
+
+// ── Procedural Curved Organic Stems (Using CatmullRomCurve3) ───────────────────
+function buildBotanicalPlant(soilY) {
+  const root = new THREE.Group();
+  const matureLeafMat = createBotanicalLeafMaterial(false);
+  const youngLeafMat = createBotanicalLeafMaterial(true);
+
+  // 11 elegantly arching stalks emerging organically from soil centre
+  const stemConfigs = [
+    { azimuth: 0.1,  reach: 0.72, height: 1.15, leafScale: 1.05, droop: 0.45 },
+    { azimuth: 0.7,  reach: 0.85, height: 1.30, leafScale: 1.15, droop: 0.55 },
+    { azimuth: 1.3,  reach: 0.65, height: 1.45, leafScale: 0.95, droop: 0.35 },
+    { azimuth: 1.9,  reach: 0.90, height: 1.25, leafScale: 1.20, droop: 0.60 },
+    { azimuth: 2.5,  reach: 0.70, height: 1.50, leafScale: 1.00, droop: 0.40 },
+    { azimuth: 3.1,  reach: 0.82, height: 1.35, leafScale: 1.10, droop: 0.50 },
+    { azimuth: 3.7,  reach: 0.95, height: 1.20, leafScale: 1.22, droop: 0.65 },
+    { azimuth: 4.3,  reach: 0.60, height: 1.55, leafScale: 0.90, droop: 0.30 },
+    { azimuth: 4.9,  reach: 0.88, height: 1.38, leafScale: 1.15, droop: 0.52 },
+    { azimuth: 5.5,  reach: 0.75, height: 1.42, leafScale: 1.05, droop: 0.42 },
+    { azimuth: 6.0,  reach: 0.55, height: 1.62, leafScale: 0.85, droop: 0.25, young: true }
+  ];
+
+  stemConfigs.forEach((cfg, idx) => {
+    const stemGroup = new THREE.Group();
+    
+    // Natural curve path: starts vertical near center of pot, curves outward, then tips slightly down
+    const cosA = Math.cos(cfg.azimuth);
+    const sinA = Math.sin(cfg.azimuth);
+
+    const baseOffset = 0.08 + Math.random() * 0.06;
+    const p0 = new THREE.Vector3(cosA * baseOffset, 0, sinA * baseOffset);
+    const p1 = new THREE.Vector3(cosA * baseOffset * 1.5, cfg.height * 0.35, sinA * baseOffset * 1.5);
+    const p2 = new THREE.Vector3(cosA * (cfg.reach * 0.55), cfg.height * 0.75, sinA * (cfg.reach * 0.55));
+    const p3 = new THREE.Vector3(cosA * cfg.reach, cfg.height - (cfg.droop * 0.3), sinA * cfg.reach);
+
+    const curve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
+
+    // Slender, organic tapered stalk (not a thick stick)
+    // Radius: ~0.009 down to ~0.005 at the leaf junction
+    const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.0085, 10, false);
+    const stemMesh = new THREE.Mesh(tubeGeo, stemMat);
+    stemMesh.castShadow = true;
+    stemMesh.receiveShadow = true;
+    stemGroup.add(stemMesh);
+
+    // Leaf attached seamlessly at the stalk tip (p3)
+    const leafGeo = createRealisticLeafGeometry(0.75 * cfg.leafScale, 0.42 * cfg.leafScale);
+    const leafMat = cfg.young ? youngLeafMat : matureLeafMat;
+    const leafMesh = new THREE.Mesh(leafGeo, leafMat);
+    leafMesh.castShadow = true;
+    leafMesh.receiveShadow = true;
+
+    // Align leaf to tangent at tip of stalk
+    const tangent = curve.getTangent(1.0).normalize();
+    leafMesh.position.copy(p3);
+
+    // Orient leaf along curve trajectory
+    const up = new THREE.Vector3(0, 1, 0);
+    const axis = new THREE.Vector3().crossVectors(up, tangent).normalize();
+    const rad = Math.acos(up.dot(tangent));
+    leafMesh.quaternion.setFromAxisAngle(axis, rad);
+
+    // Natural tilt and twist
+    leafMesh.rotateY(Math.PI / 2 + (Math.random() - 0.5) * 0.4);
+    leafMesh.rotateX(0.2);
+
+    stemGroup.add(leafMesh);
+
+    // Animation metadata
+    stemGroup.userData = {
+      baseAngle: cfg.azimuth,
+      phase: idx * 0.65,
+      amp: 0.015 + Math.random() * 0.012,
+      leafMesh: leafMesh,
+      baseRotX: leafMesh.rotation.x,
+      baseRotZ: leafMesh.rotation.z
+    };
+
+    root.add(stemGroup);
+  });
+
+  root.position.y = soilY;
+  return root;
+}
+
+// ── Assemble Scene ────────────────────────────────────────────────────────────
+const { group: pot, soilHeight } = buildModernPot();
+scene.add(pot);
+setBar(50);
+
+const plant = buildBotanicalPlant(soilHeight);
+scene.add(plant);
+setBar(90);
+
+// ── Animation Loop (Subtle biological living sway) ─────────────────────────────
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // Very gentle organic air current
+  plant.children.forEach(stem => {
+    const d = stem.userData;
+    if (!d) return;
+    const sway = Math.sin(t * 1.1 + d.phase) * d.amp;
+    stem.rotation.y = Math.cos(t * 0.8 + d.phase) * (d.amp * 0.6);
+    stem.rotation.z = sway;
+
+    if (d.leafMesh) {
+      d.leafMesh.rotation.x = d.baseRotX + Math.sin(t * 1.4 + d.phase) * 0.035;
+      d.leafMesh.rotation.z = d.baseRotZ + Math.cos(t * 1.0 + d.phase) * 0.025;
+    }
+  });
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+// ── Finish Loading ────────────────────────────────────────────────────────────
+setBar(100);
+setTimeout(() => {
+  const el = document.getElementById('loading');
+  if (el) {
+    el.style.transition = 'opacity 0.4s ease';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 450);
+  }
+}, 300);
+
+animate();
+
+// ── Responsive Viewport ───────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

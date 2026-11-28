@@ -126,13 +126,13 @@ export function computeDiurnalBoundaryLayer(baseAqi: number = 220): InversionAna
   let summaryAdvisory = '';
   if (currentProfile.isMorningTrap) {
     summaryAdvisory =
-      'Ground Thermal Inversion Trap in effect (06:00-10:30). High surface particulate concentration. Strictly stay indoors with filtration.';
+      'Cool air is trapping smoke near the ground until about 10:30 AM. Stay indoors and run a filter if you have one.';
   } else if (currentProfile.isSolarWindow) {
     summaryAdvisory =
-      'Solar Convective Window active (12:45-15:15). Deep mixing layer (>1,200m) naturally dilutes surface toxins. Ideal window for essential transit/errands.';
+      'Sunshine is lifting pollution away from the ground, 12:45 to 3:15 PM. This is the best window for errands.';
   } else {
     summaryAdvisory =
-      'Transitional diurnal boundary layer. Atmospheric dispersion is moderate. Keep indoor purifiers active.';
+      'Pollution is spreading out at a moderate pace. Keep any air purifier running.';
   }
 
   return {

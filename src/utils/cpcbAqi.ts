@@ -71,24 +71,23 @@ export const US_EPA_PM25_BREAKPOINTS: Breakpoint[] = [
 export function calculateSubIndex(concentration: number, pollutant: 'pm25' | 'pm10' | 'no2' | 'co'): number {
   if (concentration < 0) return 0;
   const table = CPCB_BREAKPOINTS[pollutant];
-  if (!table) return 0;
+  if (!table || table.length === 0) return 0;
 
-  for (const bp of table) {
-    if (concentration >= bp.bLo && concentration <= bp.bHi) {
-      const aqi = ((bp.iHi - bp.iLo) / (bp.bHi - bp.bLo)) * (concentration - bp.bLo) + bp.iLo;
-      return Math.round(aqi);
-    }
-  }
+  const first = table[0];
+  if (concentration < first.bLo) return 0;
 
-  // If concentration exceeds the top breakpoint, extrapolate proportionally
-  const top = table[table.length - 1];
-  if (concentration > top.bHi) {
+  // CPCB ranges leave gaps (e.g. 30 -> 31). Pick the first range whose upper
+  // bound covers the reading and clamp into it, so no concentration maps to 0.
+  const bp = table.find((range) => concentration <= range.bHi);
+  if (!bp) {
+    // Above the top breakpoint: keep the existing proportional extrapolation.
+    const top = table[table.length - 1];
     const rate = (top.iHi - top.iLo) / (top.bHi - top.bLo);
-    const extra = (concentration - top.bHi) * rate;
-    return Math.min(Math.round(top.iHi + extra), 800);
+    return Math.min(Math.round(top.iHi + (concentration - top.bHi) * rate), 800);
   }
 
-  return 0;
+  const clamped = Math.max(bp.bLo, concentration);
+  return Math.round(((bp.iHi - bp.iLo) / (bp.bHi - bp.bLo)) * (clamped - bp.bLo) + bp.iLo);
 }
 
 /**

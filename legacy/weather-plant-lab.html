@@ -1,0 +1,2496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Botanical Studio — Living Weather</title>
+<style>
+  :root {
+    --ink: #0f172a;
+    --ink-secondary: #334155;
+    --ink-muted: #475569;
+    --surface: rgba(255, 255, 255, 0.78);
+    --surface-strong: rgba(255, 255, 255, 0.94);
+    --surface-subtle: rgba(15, 23, 42, 0.055);
+    --border: rgba(15, 23, 42, 0.09);
+    --accent: #047857;
+    --shadow-pill: 0 10px 32px rgba(15, 23, 42, 0.08), 0 1px 4px rgba(15, 23, 42, 0.04);
+    --shadow-sheet: 0 20px 50px rgba(15, 23, 42, 0.12), 0 2px 10px rgba(15, 23, 42, 0.05);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ffffff;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  #studio-backdrop {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    transition: background 0.85s ease;
+    background: radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0) 44%, rgba(15, 23, 42, 0.04) 100%);
+  }
+
+  canvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    z-index: 0;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  canvas:active { cursor: grabbing; }
+  canvas.is-leaf-hover { cursor: pointer; }
+
+  button {
+    font-family: inherit;
+    color: inherit;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ── Loading Overlay ───────────────────────────────────────────────────── */
+  #loading {
+    position: fixed;
+    inset: 0;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    z-index: 100;
+    transition: opacity 0.35s ease;
+  }
+
+  #loading h2 {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  #loading p {
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  #bar-wrap {
+    width: 196px;
+    height: 3px;
+    background: rgba(15, 23, 42, 0.08);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  #bar {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+
+  /* ── Top Floating Glass Dock (~44px) ───────────────────────────────────── */
+  .top-dock {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(1160px, calc(100vw - 24px));
+    min-height: 44px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 8px 5px 14px;
+    border-radius: 999px;
+    background: var(--surface);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-pill);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .brand-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: background-color 0.4s ease;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .dock-divider {
+    width: 1px;
+    height: 18px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .regime-scrubber {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding: 1px;
+  }
+
+  .regime-scrubber::-webkit-scrollbar { display: none; }
+
+  .regime-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+  }
+
+  .regime-tab:hover {
+    color: var(--ink);
+    background-color: var(--surface-subtle);
+  }
+
+  .regime-tab:active {
+    transform: scale(0.97);
+  }
+
+  .regime-tab[aria-selected="true"] {
+    background-color: #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .regime-tab[aria-selected="true"]:focus-visible {
+    outline-color: #0f172a;
+  }
+
+  .regime-icon {
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .dock-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-secondary);
+    background-color: transparent;
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+  }
+
+  .icon-btn:hover {
+    background-color: var(--surface-subtle);
+    color: var(--ink);
+  }
+
+  .icon-btn:active {
+    transform: scale(0.94);
+  }
+
+  .icon-btn[aria-pressed="true"] {
+    background-color: #0f172a;
+    color: #ffffff;
+  }
+
+  /* ── Bottom Living Status Capsule & Optional Details Sheet ─────────────── */
+  .bottom-anchor {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(740px, calc(100vw - 24px));
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .details-popover {
+    width: min(460px, 100%);
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: var(--surface-strong);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sheet);
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transform-origin: bottom center;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .details-popover[hidden] {
+    display: none;
+  }
+
+  .detail-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .detail-row + .detail-row {
+    padding-top: 9px;
+    border-top: 1px solid rgba(15, 23, 42, 0.06);
+  }
+
+  .detail-label {
+    font-weight: 600;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .detail-value {
+    color: var(--ink);
+    font-weight: 400;
+    text-align: right;
+  }
+
+  .status-capsule {
+    width: 100%;
+    min-height: 64px;
+    padding: 10px 14px 10px 18px;
+    border-radius: 999px;
+    background: var(--surface);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-pill);
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .capsule-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .mood-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    transition: background-color 0.4s ease;
+  }
+
+  .capsule-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .capsule-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .capsule-sentence {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--ink-muted);
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .capsule-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .action-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+    transition: background-color 0.35s ease, color 0.35s ease;
+  }
+
+  .details-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    background-color: var(--surface-subtle);
+    transition: background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .details-btn:hover {
+    background-color: rgba(15, 23, 42, 0.10);
+    color: var(--ink);
+  }
+
+  .details-btn[aria-expanded="true"] {
+    background-color: #0f172a;
+    color: #ffffff;
+  }
+
+  .details-chevron {
+    transition: transform 0.2s ease;
+  }
+
+  .details-btn[aria-expanded="true"] .details-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* ── Responsive Adjustments ────────────────────────────────────────────── */
+  @media (max-width: 1120px) {
+    .regime-scrubber {
+      justify-content: flex-start;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .top-dock {
+      flex-wrap: wrap;
+      border-radius: 20px;
+      padding: 6px 10px;
+      gap: 6px;
+    }
+    .brand { order: 1; }
+    .dock-actions { order: 2; margin-left: auto; }
+    .dock-divider { display: none; }
+    .regime-scrubber {
+      order: 3;
+      flex-basis: 100%;
+      padding-top: 2px;
+      border-top: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
+    .bottom-anchor {
+      bottom: 14px;
+    }
+    .status-capsule {
+      flex-direction: column;
+      align-items: stretch;
+      border-radius: 22px;
+      padding: 12px 14px;
+      gap: 10px;
+    }
+    .capsule-sentence {
+      white-space: normal;
+    }
+    .capsule-right {
+      justify-content: space-between;
+    }
+    .detail-row {
+      flex-direction: column;
+      gap: 2px;
+    }
+    .detail-value {
+      text-align: left;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading" role="status" aria-live="polite">
+  <h2>Botanical Studio</h2>
+  <div id="bar-wrap"><div id="bar"></div></div>
+  <p id="loading-note">Preparing studio lighting and living foliage</p>
+</div>
+
+<div id="studio-backdrop" aria-hidden="true"></div>
+
+<header class="top-dock">
+  <div class="brand">
+    <span class="brand-dot" id="brand-dot" aria-hidden="true"></span>
+    <span class="brand-title">Botanical Studio</span>
+  </div>
+  <span class="dock-divider" aria-hidden="true"></span>
+  <nav class="regime-scrubber" id="regime-tabs" role="tablist" aria-label="Weather conditions"></nav>
+  <span class="dock-divider" aria-hidden="true"></span>
+  <div class="dock-actions">
+    <button type="button" class="icon-btn" id="btn-cycle" aria-pressed="false" aria-label="Play auto tour" title="Auto tour">
+      <svg id="icon-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"></polygon></svg>
+      <svg id="icon-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>
+    </button>
+    <button type="button" class="icon-btn" id="btn-reset" aria-label="Reset camera view" title="Reset camera (or double-click)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+        <path d="M3 3v5h5"></path>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="bottom-anchor">
+  <div class="details-popover" id="details-popover" role="region" aria-label="Weather and plant details" hidden>
+    <div class="detail-row">
+      <span class="detail-label">Air Feel</span>
+      <span class="detail-value" id="d-air">--</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">Plant Response</span>
+      <span class="detail-value" id="d-plant">--</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">Best Outside Window</span>
+      <span class="detail-value" id="d-window">--</span>
+    </div>
+  </div>
+
+  <section class="status-capsule" aria-label="Current living weather summary" aria-live="polite">
+    <div class="capsule-left">
+      <span class="mood-dot" id="mood-dot" aria-hidden="true"></span>
+      <div class="capsule-copy">
+        <h1 class="capsule-title" id="capsule-title">Morning Smog · 11°C</h1>
+        <p class="capsule-sentence" id="capsule-sentence">Cool morning air is holding haze near the ground.</p>
+      </div>
+    </div>
+    <div class="capsule-right">
+      <span class="action-pill" id="action-pill">Keep windows closed</span>
+      <button type="button" class="details-btn" id="btn-details" aria-expanded="false" aria-controls="details-popover">
+        <span>Details</span>
+        <svg class="details-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+      </button>
+    </div>
+  </section>
+</main>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── 8 Weather Regimes (UI Copy + Physical & Botanical Parameters) ─────────────
+const WEATHER_REGIMES = [
+  {
+    id: 'morning-smog',
+    icon: '🌅',
+    name: 'Morning Smog',
+    temp: '11°C',
+    sentence: 'Cool morning air is holding haze near the ground.',
+    actionPill: 'Keep windows closed',
+    mood: { dot: '#ea580c', bg: '#ffedd5', fg: '#7c2d12' },
+    details: {
+      airFeel: 'Cool, damp, and heavy with lingering morning haze',
+      plantResponse: 'Leaves droop softly beneath a faint trace of soot',
+      outsideWindow: 'Wait until midday sunshine clears the air',
+    },
+    scene: {
+      bg: '#fcf7ef', fog: '#f5ead8', fogDensity: 0.044,
+      vignette: 'radial-gradient(circle at 50% 48%, rgba(255,244,224,0) 42%, rgba(194,120,45,0.085) 100%)',
+      exposure: 1.12, shadowOpacity: 0.13, contactShadow: 0.24,
+      keyColor: '#ffbd70', keyIntensity: 2.15, keyPos: [5.8, 2.8, 3.0],
+      hemiSky: '#fff1d9', hemiGround: '#cfc1a8', hemiIntensity: 1.0,
+      rimColor: '#ffd49e', rimIntensity: 0.68,
+    },
+    plant: {
+      tint: '#9fb068', chlorosis: 0.22, soot: 0.26, dust: 0.0, frost: 0.0, heatBleach: 0.0, wet: 0.0,
+      roughness: 0.58, clearcoat: 0.05, clearcoatRoughness: 0.45, sheen: 0.15, sheenColor: '#a3b36d',
+      stemColor: '#486a3a', stemRoughness: 0.58,
+      droop: 0.54, curl: 0.18, stalkDroop: 0.44, potWet: 0.0, potDust: 0.05,
+    },
+    wind: {
+      period: 8.4, amp: 0.008, gustBias: 0.0, flutterFreq: 0.9, flutterAmp: 0.008,
+      torsionAmp: 0.006, rainPatter: 0,
+    },
+    particles: {
+      color: '#dec39d', size: 0.42, opacity: 0.16, vx: 0.10, vy: 0.015, streaks: 'none',
+    },
+  },
+  {
+    id: 'clear-breeze',
+    icon: '☀️',
+    name: 'Clear Breeze',
+    temp: '24°C',
+    sentence: 'Bright sunlight and a gentle breeze are clearing the sky.',
+    actionPill: 'Open a window',
+    mood: { dot: '#059669', bg: '#d1fae5', fg: '#064e3b' },
+    details: {
+      airFeel: 'Warm, crisp, and naturally refreshing',
+      plantResponse: 'Stems stand tall and glossy leaves catch the light',
+      outsideWindow: 'Ideal right now through late afternoon',
+    },
+    scene: {
+      bg: '#ffffff', fog: '#ffffff', fogDensity: 0.004,
+      vignette: 'radial-gradient(circle at 50% 48%, rgba(255,255,255,0) 48%, rgba(16,185,129,0.035) 100%)',
+      exposure: 1.15, shadowOpacity: 0.14, contactShadow: 0.25,
+      keyColor: '#fffdf5', keyIntensity: 2.55, keyPos: [3.2, 6.8, 3.4],
+      hemiSky: '#ffffff', hemiGround: '#dce8dd', hemiIntensity: 1.32,
+      rimColor: '#cffae0', rimIntensity: 0.90,
+    },
+    plant: {
+      tint: '#ffffff', chlorosis: 0.0, soot: 0.0, dust: 0.0, frost: 0.0, heatBleach: 0.0, wet: 0.06,
+      roughness: 0.30, clearcoat: 0.32, clearcoatRoughness: 0.18, sheen: 0.50, sheenColor: '#9cf7b8',
+      stemColor: '#3b7139', stemRoughness: 0.50,
+      droop: -0.18, curl: 0.0, stalkDroop: -0.16, potWet: 0.0, potDust: 0.0,
+    },
+    wind: {
+      period: 3.6, amp: 0.025, gustBias: 0.005, flutterFreq: 2.2, flutterAmp: 0.030,
+      torsionAmp: 0.018, rainPatter: 0,
+    },
+    particles: {
+      color: '#ffffff', size: 0.0, opacity: 0.0, vx: 0.0, vy: 0.0, streaks: 'none',
+    },
+  },
+  {
+    id: 'heavy-fog',
+    icon: '🌁',
+    name: 'Heavy Fog',
+    temp: '6°C',
+    sentence: 'Thick mist blankets the street in still, chilly air.',
+    actionPill: 'Stay indoors',
+    mood: { dot: '#475569', bg: '#e2e8f0', fg: '#0f172a' },
+    details: {
+      airFeel: 'Cold, overcast, and motionless with dense damp mist',
+      plantResponse: 'Foliage sags heavily with dull, tired edges',
+      outsideWindow: 'Skip outdoor walks until the fog lifts',
+    },
+    scene: {
+      bg: '#edf1f6', fog: '#dde4ed', fogDensity: 0.092,
+      vignette: 'radial-gradient(circle at 50% 48%, rgba(226,232,240,0) 35%, rgba(71,85,105,0.13) 100%)',
+      exposure: 1.05, shadowOpacity: 0.06, contactShadow: 0.22,
+      keyColor: '#dbe4ef', keyIntensity: 1.18, keyPos: [2.2, 5.4, 4.2],
+      hemiSky: '#e4ebf3', hemiGround: '#b2bcc8', hemiIntensity: 1.48,
+      rimColor: '#c3d4e8', rimIntensity: 0.56,
+    },
+    plant: {
+      tint: '#85935d', chlorosis: 0.58, soot: 0.22, dust: 0.0, frost: 0.0, heatBleach: 0.0, wet: 0.16,
+      roughness: 0.64, clearcoat: 0.16, clearcoatRoughness: 0.38, sheen: 0.12, sheenColor: '#8d9968',
+      stemColor: '#4c5f40', stemRoughness: 0.56,
+      droop: 0.84, curl: 0.26, stalkDroop: 0.70, potWet: 0.22, potDust: 0.0,
+    },
+    wind: {
+      period: 10.5, amp: 0.005, gustBias: 0.0, flutterFreq: 0.7, flutterAmp: 0.005,
+      torsionAmp: 0.004, rainPatter: 0,
+    },
+    particles: {
+      color: '#cbd5e1', size: 0.55, opacity: 0.24, vx: 0.06, vy: -0.01, streaks: 'none',
+    },
+  },
+  {
+    id: 'smoky-haze',
+    icon: '🌾',
+    name: 'Smoky Haze',
+    temp: '21°C',
+    sentence: 'Drifting woodsmoke tints the afternoon in warm amber.',
+    actionPill: 'Run air purifier',
+    mood: { dot: '#be123c', bg: '#ffe4e6', fg: '#881337' },
+    details: {
+      airFeel: 'Dry, hazy, and carrying a lingering smoky scent',
+      plantResponse: 'Edges curl inward under a dusty veil of ash',
+      outsideWindow: 'Stay inside until the smoke plume passes',
+    },
+    scene: {
+      bg: '#faf2e5', fog: '#ecd9be', fogDensity: 0.070,
+      vignette: 'radial-gradient(circle at 50% 48%, rgba(250,235,212,0) 38%, rgba(154,88,36,0.13) 100%)',
+      exposure: 1.10, shadowOpacity: 0.11, contactShadow: 0.24,
+      keyColor: '#ffb162', keyIntensity: 1.98, keyPos: [4.6, 4.2, 2.6],
+      hemiSky: '#f7e1c4', hemiGround: '#a89075', hemiIntensity: 1.12,
+      rimColor: '#ebaf72', rimIntensity: 0.68,
+    },
+    plant: {
+      tint: '#c7bf74', chlorosis: 0.36, soot: 0.54, dust: 0.18, frost: 0.0, heatBleach: 0.06, wet: 0.0,
+      roughness: 0.72, clearcoat: 0.02, clearcoatRoughness: 0.58, sheen: 0.14, sheenColor: '#aba07c',
+      stemColor: '#5e5e3d', stemRoughness: 0.70,
+      droop: 0.58, curl: 0.74, stalkDroop: 0.46, potWet: 0.0, potDust: 0.24,
+    },
+    wind: {
+      period: 6.8, amp: 0.012, gustBias: 0.004, flutterFreq: 1.1, flutterAmp: 0.010,
+      torsionAmp: 0.008, rainPatter: 0,
+    },
+    particles: {
+      color: '#c99b6b', size: 0.44, opacity: 0.18, vx: 0.22, vy: 0.025, streaks: 'none',
+    },
+  },
+  {
+    id: 'dust-storm',
+    icon: '🌪️',
+    name: 'Dust Storm',
+    temp: '36°C',
+    sentence: 'Dry gusts carry fine desert sand across the horizon.',
+    actionPill: 'Seal windows',
+    mood: { dot: '#b45309', bg: '#fef3c7', fg: '#78350f' },
+    details: {
+      airFeel: 'Hot, parched, and gusty with swirling grit',
+      plantResponse: 'Leaves flutter wildly beneath a matte layer of sand',
+      outsideWindow: 'Wait indoors until the wind dies down',
+    },
+    scene: {
+      bg: '#faf3e7', fog: '#ecd7b4', fogDensity: 0.064,
+      vignette: 'radial-gradient(circle at 50% 48%, rgba(250,240,220,0) 38%, rgba(180,120,52,0.12) 100%)',
+      exposure: 1.14, shadowOpacity: 0.13, contactShadow: 0.23,
+      keyColor: '#ffd79b', keyIntensity: 2.25, keyPos: [4.8, 5.1, 2.2],
+      hemiSky: '#faebd2', hemiGround: '#c4a67e', hemiIntensity: 1.18,
+      rimColor: '#f2c48a', rimIntensity: 0.78,
+    },
+    plant: {
+      tint: '#aeb482', chlorosis: 0.20, soot: 0.04, dust: 0.88, frost: 0.0, heatBleach: 0.12, wet: 0.0,
+      roughness: 0.92, clearcoat: 0.0, clearcoatRoughness: 0.85, sheen: 0.05, sheenColor: '#c9a66b',
+      stemColor: '#6b6e49', stemRoughness: 0.88,
+      droop: 0.46, curl: 0.52, stalkDroop: 0.34, potWet: 0.0, potDust: 0.92,
+    },
+    wind: {
+      period: 1.55, amp: 0.058, gustBias: 0.072, flutterFreq: 7.0, flutterAmp: 0.072,
+      torsionAmp: 0.14, rainPatter: 0,
+    },
+    particles: {
+      color: '#d4aa75', size: 0.28, opacity: 0.14, vx: 2.2, vy: -0.04, streaks: 'dust',
+    },
+  },
+  {
+    id: 'fresh-rain',
+    icon: '🌧️',
+    name: 'Fresh Rain',
+    temp: '25°C',
+    sentence: 'Steady rainfall washes the leaves and cools the air.',
+    actionPill: 'Enjoy fresh air',
+    mood: { dot: '#0284c7', bg: '#e0f2fe', fg: '#0c4a6e' },
+    details: {
+      airFeel: 'Cool, washed clean, and rich with rain scent',
+      plantResponse: 'Glossy leaves bounce softly under fresh droplets',
+      outsideWindow: 'Lovely after the rain slows to a drizzle',
+    },
+    scene: {
+      bg: '#f2f7fc', fog: '#e3eef9', fogDensity: 0.024,
+      vignette: 'radial-gradient(circle at 50% 48%, rgba(242,248,255,0) 44%, rgba(14,116,144,0.075) 100%)',
+      exposure: 1.14, shadowOpacity: 0.09, contactShadow: 0.26,
+      keyColor: '#dbeeff', keyIntensity: 2.02, keyPos: [2.8, 6.4, 3.6],
+      hemiSky: '#e8f3ff', hemiGround: '#92b3a3', hemiIntensity: 1.30,
+      rimColor: '#a6dcff', rimIntensity: 1.15,
+    },
+    plant: {
+      tint: '#84e694', chlorosis: 0.0, soot: 0.0, dust: 0.0, frost: 0.0, heatBleach: 0.0, wet: 1.0,
+      roughness: 0.10, clearcoat: 1.0, clearcoatRoughness: 0.05, sheen: 0.34, sheenColor: '#bdf4ff',
+      stemColor: '#27592a', stemRoughness: 0.24,
+      droop: -0.08, curl: 0.0, stalkDroop: -0.08, potWet: 1.0, potDust: 0.0,
+    },
+    wind: {
+      period: 3.1, amp: 0.024, gustBias: 0.012, flutterFreq: 2.8, flutterAmp: 0.032,
+      torsionAmp: 0.026, rainPatter: 1.0,
+    },
+    particles: {
+      color: '#a8d4f0', size: 0.0, opacity: 0.0, vx: 0.0, vy: 0.0, streaks: 'rain',
+    },
+  },
+  {
+    id: 'freezing-frost',
+    icon: '❄️',
+    name: 'Freezing Frost',
+    temp: '-3°C',
+    sentence: 'Sub-zero stillness coats the pot rim in delicate rime.',
+    actionPill: 'Keep rooms warm',
+    mood: { dot: '#0891b2', bg: '#cffafe', fg: '#164e63' },
+    details: {
+      airFeel: 'Crisp, biting cold with calm glacial light',
+      plantResponse: 'Stems stiffen upright with frost tracing the margins',
+      outsideWindow: 'Brief midday sunshine only, dressed warmly',
+    },
+    scene: {
+      bg: '#f0f6fc', fog: '#e3effa', fogDensity: 0.034,
+      vignette: 'radial-gradient(circle at 50% 48%, rgba(240,248,255,0) 42%, rgba(2,132,199,0.085) 100%)',
+      exposure: 1.12, shadowOpacity: 0.12, contactShadow: 0.24,
+      keyColor: '#cde8ff', keyIntensity: 2.15, keyPos: [3.4, 5.8, 3.2],
+      hemiSky: '#e0f2fe', hemiGround: '#b6cbe0', hemiIntensity: 1.24,
+      rimColor: '#99d6ff', rimIntensity: 1.24,
+    },
+    plant: {
+      tint: '#a7cbb8', chlorosis: 0.12, soot: 0.0, dust: 0.0, frost: 0.94, heatBleach: 0.0, wet: 0.0,
+      roughness: 0.40, clearcoat: 0.42, clearcoatRoughness: 0.26, sheen: 0.42, sheenColor: '#e0f2fe',
+      stemColor: '#486d60', stemRoughness: 0.44,
+      droop: 0.16, curl: 0.14, stalkDroop: 0.06, potWet: 0.0, potDust: 0.0,
+    },
+    wind: {
+      period: 9.2, amp: 0.0045, gustBias: 0.0, flutterFreq: 0.85, flutterAmp: 0.0035,
+      torsionAmp: 0.003, rainPatter: 0,
+    },
+    particles: {
+      color: '#e0f2fe', size: 0.036, opacity: 0.36, vx: 0.04, vy: -0.18, streaks: 'none',
+    },
+  },
+  {
+    id: 'summer-heat',
+    icon: '🔥',
+    name: 'Summer Heat',
+    temp: '44°C',
+    sentence: 'Fierce noon sun parches the soil and curls the tips.',
+    actionPill: 'Outdoors before 7 AM',
+    mood: { dot: '#dc2626', bg: '#fee2e2', fg: '#7f1d1d' },
+    details: {
+      airFeel: 'Blistering dry heat under harsh overhead glare',
+      plantResponse: 'Foliage fades and curls tight to conserve moisture',
+      outsideWindow: 'Early dawn before seven or well after sunset',
+    },
+    scene: {
+      bg: '#fffdf2', fog: '#fcf2d9', fogDensity: 0.022,
+      vignette: 'radial-gradient(circle at 50% 48%, rgba(255,250,224,0) 42%, rgba(202,138,4,0.095) 100%)',
+      exposure: 1.22, shadowOpacity: 0.17, contactShadow: 0.25,
+      keyColor: '#fff0be', keyIntensity: 3.15, keyPos: [1.8, 8.2, 2.4],
+      hemiSky: '#fff8e0', hemiGround: '#dbcea6', hemiIntensity: 1.24,
+      rimColor: '#ffe394', rimIntensity: 0.82,
+    },
+    plant: {
+      tint: '#c0ca5c', chlorosis: 0.68, soot: 0.0, dust: 0.14, frost: 0.0, heatBleach: 0.86, wet: 0.0,
+      roughness: 0.78, clearcoat: 0.0, clearcoatRoughness: 0.72, sheen: 0.04, sheenColor: '#d9e07e',
+      stemColor: '#696e3c', stemRoughness: 0.76,
+      droop: 0.54, curl: 0.94, stalkDroop: 0.42, potWet: 0.0, potDust: 0.16,
+    },
+    wind: {
+      period: 5.2, amp: 0.011, gustBias: 0.002, flutterFreq: 3.2, flutterAmp: 0.013,
+      torsionAmp: 0.009, rainPatter: 0,
+    },
+    particles: {
+      color: '#ffffff', size: 0.0, opacity: 0.0, vx: 0.0, vy: 0.0, streaks: 'none',
+    },
+  },
+];
+
+// ── Loading Helper ───────────────────────────────────────────────────────────
+const setProgress = (pct) => {
+  const bar = document.getElementById('bar');
+  if (bar) bar.style.width = `${pct}%`;
+};
+
+function failLoad(message) {
+  const loading = document.getElementById('loading');
+  if (!loading) return;
+  const h2 = document.createElement('h2');
+  h2.textContent = 'WebGL Initialization Notice';
+  const p = document.createElement('p');
+  p.textContent = message;
+  loading.replaceChildren(h2, p);
+}
+
+// ── Renderer, Scene & Centered Studio Framing ────────────────────────────────
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+} catch {
+  failLoad('WebGL graphics acceleration is unavailable in this browser.');
+  throw new Error('WebGL unavailable');
+}
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+scene.fog = new THREE.FogExp2(0xffffff, 0.004);
+
+const DEFAULT_CAM_POS = new THREE.Vector3(0, 1.60, 6.20);
+const DEFAULT_TARGET = new THREE.Vector3(0, 1.24, 0);
+
+function getResponsiveFov(aspect) {
+  return aspect < 1 ? Math.min(54, 38 / Math.pow(Math.max(aspect, 0.42), 0.44)) : 38;
+}
+
+const camera = new THREE.PerspectiveCamera(
+  getResponsiveFov(window.innerWidth / window.innerHeight),
+  window.innerWidth / window.innerHeight,
+  0.1,
+  50
+);
+camera.position.copy(DEFAULT_CAM_POS);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(DEFAULT_TARGET);
+controls.enableDamping = true;
+controls.dampingFactor = 0.055;
+controls.minDistance = 1.6;
+controls.maxDistance = 9.5;
+controls.maxPolarAngle = Math.PI / 2.04;
+controls.update();
+
+function resetCamera() {
+  camera.position.copy(DEFAULT_CAM_POS);
+  controls.target.copy(DEFAULT_TARGET);
+  controls.update();
+}
+
+renderer.domElement.addEventListener('dblclick', resetCamera);
+
+// Procedural Studio Environment for Natural Foliage Sheen & Wet Speculars
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0xf4f7f5);
+  envScene.add(new THREE.HemisphereLight(0xffffff, 0xd4ddd6, 2.2));
+  const softbox = new THREE.Mesh(
+    new THREE.PlaneGeometry(8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+  );
+  softbox.position.set(2, 5, 3);
+  softbox.lookAt(0, 0, 0);
+  envScene.add(softbox);
+  scene.environment = pmrem.fromScene(envScene).texture;
+  scene.environmentIntensity = 0.55;
+  pmrem.dispose();
+}
+
+// ── Studio Lights, Directional Shadow & Soft Ground Contact Shadow ───────────
+const sunLight = new THREE.DirectionalLight(0xfffaed, 2.3);
+sunLight.position.set(3.5, 6.2, 3.2);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 0.5;
+sunLight.shadow.camera.far = 18;
+sunLight.shadow.camera.top = 2.8;
+sunLight.shadow.camera.bottom = -1.6;
+sunLight.shadow.camera.left = -2.4;
+sunLight.shadow.camera.right = 2.4;
+sunLight.shadow.bias = -0.0001;
+sunLight.shadow.radius = 3;
+scene.add(sunLight);
+
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe2e8e0, 1.3);
+scene.add(hemiLight);
+
+const rimLight = new THREE.DirectionalLight(0xe8f4ea, 0.85);
+rimLight.position.set(-3.4, 3.2, -2.6);
+scene.add(rimLight);
+
+const shadowPlaneMat = new THREE.ShadowMaterial({ opacity: 0.14 });
+const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), shadowPlaneMat);
+shadowPlane.rotation.x = -Math.PI / 2;
+shadowPlane.position.y = 0.001;
+shadowPlane.receiveShadow = true;
+scene.add(shadowPlane);
+
+function createContactShadowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 124);
+  g.addColorStop(0, 'rgba(15, 23, 42, 0.88)');
+  g.addColorStop(0.36, 'rgba(15, 23, 42, 0.44)');
+  g.addColorStop(0.68, 'rgba(15, 23, 42, 0.12)');
+  g.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+const contactShadowMat = new THREE.MeshBasicMaterial({
+  map: createContactShadowTexture(),
+  transparent: true,
+  opacity: 0.24,
+  depthWrite: false,
+});
+const contactShadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), contactShadowMat);
+contactShadowMesh.rotation.x = -Math.PI / 2;
+contactShadowMesh.position.y = 0.002;
+scene.add(contactShadowMesh);
+
+setProgress(22);
+
+// ── Terracotta Pot, Soil & Delicate Crystalline Rim Frost ────────────────────
+function createFrostRimeTexture() {
+  const w = 1024;
+  const h = 256;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+
+  // Soft icy band along the upper rim profile
+  const band = ctx.createLinearGradient(0, 0, 0, h);
+  band.addColorStop(0.0, 'rgba(232, 246, 255, 0)');
+  band.addColorStop(0.28, 'rgba(235, 248, 255, 0.28)');
+  band.addColorStop(0.46, 'rgba(245, 252, 255, 0.68)');
+  band.addColorStop(0.60, 'rgba(235, 248, 255, 0.30)');
+  band.addColorStop(1.0, 'rgba(232, 246, 255, 0)');
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 0, w, h);
+
+  // Delicate feathery crystalline ice needles (zero polka dots)
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 1600; i++) {
+    const x = Math.random() * w;
+    const cy = h * (0.28 + Math.random() * 0.42);
+    const centerWeight = 1 - Math.abs(cy - h * 0.46) / (h * 0.28);
+    if (Math.random() > Math.max(0.15, centerWeight)) continue;
+
+    const len = 4 + Math.random() * 14 * centerWeight;
+    const angle = (Math.random() - 0.5) * Math.PI * 0.85 - Math.PI / 2;
+    const dx = Math.cos(angle) * len;
+    const dy = Math.sin(angle) * len;
+
+    ctx.strokeStyle = `rgba(248, 253, 255, ${0.24 + Math.random() * 0.48})`;
+    ctx.lineWidth = 0.65 + Math.random() * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x, cy);
+    ctx.lineTo(x + dx, cy + dy);
+    ctx.stroke();
+
+    // Fine dendritic crystal barbs
+    if (len > 7) {
+      const mx = x + dx * 0.55;
+      const my = cy + dy * 0.55;
+      const bLen = len * 0.42;
+      for (const s of [-1, 1]) {
+        const ba = angle + s * 0.65;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(mx + Math.cos(ba) * bLen, my + Math.sin(ba) * bLen);
+        ctx.stroke();
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+const potUniforms = {
+  uPotWet: { value: 0.0 },
+  uPotDust: { value: 0.0 },
+  uPotFrost: { value: 0.0 },
+};
+
+function applyPotSoilShader(mat, isSoil, key) {
+  mat.customProgramCacheKey = () => key;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, potUniforms);
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vObjPos;
+        varying vec3 vObjNormal;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vObjPos = position;
+        vObjNormal = normal;`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uPotWet;
+        uniform float uPotDust;
+        uniform float uPotFrost;
+        varying vec3 vObjPos;
+        varying vec3 vObjNormal;
+
+        float potHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float potNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(potHash(i), potHash(i + vec2(1.0, 0.0)), f.x),
+            mix(potHash(i + vec2(0.0, 1.0)), potHash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }`
+      )
+      .replace(
+        '#include <map_fragment>',
+        isSoil
+          ? `#include <map_fragment>
+          #ifdef USE_MAP
+            float sNoise = potNoise(vObjPos.xy * 18.0);
+            float sFine = potNoise(vObjPos.xy * 44.0);
+            diffuseColor.rgb *= mix(1.0, 0.44, clamp(uPotWet, 0.0, 1.0));
+            float soilSand = uPotDust * (0.58 + 0.42 * (0.6 * sNoise + 0.4 * sFine));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.52, 0.34), clamp(soilSand * 0.82, 0.0, 0.84));
+            float rSoil = length(vObjPos.xy);
+            float soilFrost = uPotFrost * smoothstep(0.14, 0.42, rSoil) * smoothstep(0.42, 0.82, sNoise * 0.6 + sFine * 0.4);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.92, 0.98), clamp(soilFrost * 0.62, 0.0, 0.65));
+          #endif`
+          : `#include <map_fragment>
+          #ifdef USE_MAP
+            float pNoise = potNoise(vObjPos.xz * 14.0 + vec2(vObjPos.y * 9.0, 0.0));
+            float pFine = potNoise(vObjPos.xz * 36.0 + vec2(0.0, vObjPos.y * 24.0));
+            diffuseColor.rgb *= mix(1.0, 0.54, clamp(uPotWet, 0.0, 1.0));
+            float upBias = 0.42 + 0.58 * smoothstep(-0.25, 0.72, vObjNormal.y);
+            float sandPatina = uPotDust * upBias * (0.62 + 0.38 * (0.55 * pNoise + 0.45 * pFine));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.54, 0.35), clamp(sandPatina * 0.74, 0.0, 0.76));
+            float rimIce = uPotFrost * smoothstep(0.74, 0.85, vObjPos.y) * smoothstep(0.35, 0.78, pFine);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.93, 0.99), clamp(rimIce * 0.58, 0.0, 0.60));
+          #endif`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        isSoil
+          ? `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.36, clamp(uPotWet, 0.0, 1.0));
+          roughnessFactor = mix(roughnessFactor, 0.98, clamp(uPotDust, 0.0, 1.0));`
+          : `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.24, clamp(uPotWet, 0.0, 1.0));
+          roughnessFactor = mix(roughnessFactor, 0.96, clamp(uPotDust, 0.0, 1.0));`
+      );
+  };
+}
+
+function buildModernPot() {
+  const group = new THREE.Group();
+
+  const potCanvas = document.createElement('canvas');
+  potCanvas.width = potCanvas.height = 512;
+  const pc = potCanvas.getContext('2d');
+  const grad = pc.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#c9714f');
+  grad.addColorStop(0.5, '#ba613f');
+  grad.addColorStop(1, '#984426');
+  pc.fillStyle = grad;
+  pc.fillRect(0, 0, 512, 512);
+
+  for (let y = 0; y < 512; y += 3) {
+    pc.fillStyle = `rgba(255, 255, 255, ${Math.random() * 0.018})`;
+    pc.fillRect(0, y, 512, 1);
+  }
+  for (let i = 0; i < 3600; i++) {
+    const light = Math.random() > 0.5;
+    pc.fillStyle = light
+      ? `rgba(255, 232, 210, ${Math.random() * 0.045})`
+      : `rgba(45, 18, 8, ${Math.random() * 0.045})`;
+    pc.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
+  }
+
+  const potTex = new THREE.CanvasTexture(potCanvas);
+  potTex.colorSpace = THREE.SRGBColorSpace;
+  const potMat = new THREE.MeshStandardMaterial({
+    map: potTex,
+    roughness: 0.74,
+    metalness: 0.02,
+  });
+  applyPotSoilShader(potMat, false, 'botanical-pot-mat');
+
+  const potH = 0.85;
+  const profile = [
+    [0.34, 0.0],
+    [0.35, 0.03],
+    [0.40, 0.3],
+    [0.45, 0.65],
+    [0.47, potH - 0.04],
+    [0.49, potH - 0.01],
+    [0.485, potH],
+    [0.44, potH],
+    [0.43, potH - 0.12],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+
+  const potMesh = new THREE.Mesh(new THREE.LatheGeometry(profile, 72), potMat);
+  potMesh.castShadow = true;
+  potMesh.receiveShadow = true;
+  group.add(potMesh);
+
+  // Delicate crystalline frost rime hugging the terracotta rim
+  const frostProfile = [
+    [0.470, potH - 0.042],
+    [0.492, potH - 0.01],
+    [0.486, potH + 0.003],
+    [0.438, potH + 0.003],
+    [0.432, potH - 0.036],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const rimFrostMat = new THREE.MeshStandardMaterial({
+    map: createFrostRimeTexture(),
+    color: 0xf4fbff,
+    transparent: true,
+    opacity: 0,
+    roughness: 0.28,
+    metalness: 0.06,
+    depthWrite: false,
+  });
+  const rimFrostMesh = new THREE.Mesh(new THREE.LatheGeometry(frostProfile, 72), rimFrostMat);
+  rimFrostMesh.visible = false;
+  group.add(rimFrostMesh);
+
+  // Organic mounded soil bed
+  const soilCanvas = document.createElement('canvas');
+  soilCanvas.width = soilCanvas.height = 512;
+  const sc = soilCanvas.getContext('2d');
+  sc.fillStyle = '#21160e';
+  sc.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4200; i++) {
+    const rnd = Math.random();
+    sc.fillStyle = rnd > 0.94 ? '#6e6459' : rnd > 0.6 ? '#352214' : rnd > 0.3 ? '#140c06' : '#2a1c11';
+    sc.beginPath();
+    sc.arc(Math.random() * 512, Math.random() * 512, Math.random() * 2.8 + 0.6, 0, Math.PI * 2);
+    sc.fill();
+  }
+  const soilTex = new THREE.CanvasTexture(soilCanvas);
+  soilTex.colorSpace = THREE.SRGBColorSpace;
+  const soilMat = new THREE.MeshStandardMaterial({
+    map: soilTex,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  applyPotSoilShader(soilMat, true, 'botanical-soil-mat');
+
+  const soilGeo = new THREE.RingGeometry(0.001, 0.44, 56, 8);
+  const sPos = soilGeo.attributes.position;
+  for (let i = 0; i < sPos.count; i++) {
+    const x = sPos.getX(i);
+    const y = sPos.getY(i);
+    const r = Math.hypot(x, y) / 0.44;
+    const mound = 0.028 * (1 - r * r) + Math.sin(x * 19 + y * 17) * 0.004 * (1 - r * 0.6);
+    sPos.setZ(i, mound);
+  }
+  soilGeo.computeVertexNormals();
+  const soilMesh = new THREE.Mesh(soilGeo, soilMat);
+  soilMesh.rotation.x = -Math.PI / 2;
+  soilMesh.position.y = potH - 0.055;
+  soilMesh.receiveShadow = true;
+  group.add(soilMesh);
+
+  return { group, soilHeight: potH - 0.038, potMat, soilMat, rimFrostMat, rimFrostMesh };
+}
+
+// ── Botanical Leaf Texture, Normal Map & Atmospheric Shader ──────────────────
+function createLeafCanvasTexture(isNewLeaf = false) {
+  const w = 512;
+  const h = 1024;
+  const lc = document.createElement('canvas');
+  lc.width = w;
+  lc.height = h;
+  const ctx = lc.getContext('2d');
+
+  const baseGrad = ctx.createLinearGradient(256, h, 256, 0);
+  if (isNewLeaf) {
+    baseGrad.addColorStop(0, '#589e3f');
+    baseGrad.addColorStop(0.45, '#6db84e');
+    baseGrad.addColorStop(1, '#84d15e');
+  } else {
+    baseGrad.addColorStop(0, '#1c4a22');
+    baseGrad.addColorStop(0.48, '#296731');
+    baseGrad.addColorStop(1, '#398140');
+  }
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  const keelGrad = ctx.createLinearGradient(0, 0, w, 0);
+  keelGrad.addColorStop(0, 'rgba(0,0,0,0.12)');
+  keelGrad.addColorStop(0.47, 'rgba(255,255,255,0.06)');
+  keelGrad.addColorStop(0.50, 'rgba(0,0,0,0.09)');
+  keelGrad.addColorStop(0.53, 'rgba(255,255,255,0.08)');
+  keelGrad.addColorStop(1, 'rgba(0,0,0,0.12)');
+  ctx.fillStyle = keelGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  for (let i = 0; i < 5500; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.035})`;
+    ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  }
+
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = isNewLeaf ? '#a5e087' : '#519655';
+  ctx.lineWidth = 7.5;
+  ctx.beginPath();
+  ctx.moveTo(256, h);
+  ctx.quadraticCurveTo(256, 500, 256, 14);
+  ctx.stroke();
+
+  const numVeins = 14;
+  for (let side = -1; side <= 1; side += 2) {
+    for (let i = 1; i <= numVeins; i++) {
+      const frac = i / (numVeins + 2);
+      const startY = h - frac * 950;
+      const span = 105 + Math.sin(frac * Math.PI) * 120;
+      ctx.strokeStyle = isNewLeaf ? 'rgba(195, 245, 168, 0.68)' : 'rgba(124, 200, 130, 0.64)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(256, startY);
+      ctx.quadraticCurveTo(256 + side * span * 0.52, startY - 32, 256 + side * span, startY - 82);
+      ctx.stroke();
+
+      ctx.strokeStyle = isNewLeaf ? 'rgba(195, 245, 168, 0.34)' : 'rgba(124, 200, 130, 0.32)';
+      ctx.lineWidth = 1.25;
+      for (let t = 1; t <= 2; t++) {
+        const bx = 256 + side * span * (t * 0.38);
+        const by = startY - 26 * t;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + side * 24, by - 26);
+        ctx.stroke();
+      }
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(lc);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
+}
+
+function createLeafNormalMap() {
+  const w = 512;
+  const h = 1024;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgb(128,128,255)';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.fillStyle = 'rgb(102,128,232)';
+  ctx.fillRect(249, 0, 7, h);
+  ctx.fillStyle = 'rgb(154,128,232)';
+  ctx.fillRect(256, 0, 7, h);
+
+  const numVeins = 14;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  for (let side = -1; side <= 1; side += 2) {
+    for (let i = 1; i <= numVeins; i++) {
+      const frac = i / (numVeins + 2);
+      const startY = h - frac * 950;
+      const span = 105 + Math.sin(frac * Math.PI) * 120;
+      ctx.strokeStyle = side < 0 ? 'rgba(104,114,255,0.55)' : 'rgba(152,114,255,0.55)';
+      ctx.beginPath();
+      ctx.moveTo(256, startY);
+      ctx.quadraticCurveTo(256 + side * span * 0.52, startY - 32, 256 + side * span, startY - 82);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+const leafUniforms = {
+  uLeafTint: { value: new THREE.Color(0xffffff) },
+  uChlorosis: { value: 0.0 },
+  uSoot: { value: 0.0 },
+  uDust: { value: 0.0 },
+  uFrost: { value: 0.0 },
+  uHeatBleach: { value: 0.0 },
+  uWet: { value: 0.0 },
+};
+
+function createAtmosphericLeafMaterial(mapTex, normalTex, key) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    map: mapTex,
+    normalMap: normalTex,
+    normalScale: new THREE.Vector2(0.80, 0.80),
+    roughness: 0.36,
+    metalness: 0.02,
+    clearcoat: 0.15,
+    clearcoatRoughness: 0.25,
+    sheen: 0.35,
+    sheenRoughness: 0.5,
+    sheenColor: new THREE.Color(0x9cf7b8),
+    transmission: 0.12,
+    thickness: 0.1,
+    attenuationColor: new THREE.Color(0x3cb357),
+    attenuationDistance: 0.7,
+    side: THREE.DoubleSide,
+  });
+
+  mat.customProgramCacheKey = () => `botanical-leaf-${key}`;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, leafUniforms);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform vec3 uLeafTint;
+        uniform float uChlorosis;
+        uniform float uSoot;
+        uniform float uDust;
+        uniform float uFrost;
+        uniform float uHeatBleach;
+        uniform float uWet;
+
+        float leafHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float leafNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(leafHash(i), leafHash(i + vec2(1.0, 0.0)), f.x),
+            mix(leafHash(i + vec2(0.0, 1.0)), leafHash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        #ifdef USE_MAP
+          float nFine = leafNoise(vMapUv * 42.0);
+          float nMed = leafNoise(vMapUv * 12.0);
+          float centerGutter = 1.0 - smoothstep(0.0, 0.38, abs(vMapUv.x - 0.5));
+          float edgeMask = smoothstep(0.26, 0.48, abs(vMapUv.x - 0.5));
+          float tipMask = smoothstep(0.66, 0.97, vMapUv.y);
+
+          // Olive-chlorosis & UV heat bleach shift
+          diffuseColor.rgb *= uLeafTint;
+          vec3 chloroticTone = vec3(0.40, 0.41, 0.15);
+          diffuseColor.rgb = mix(diffuseColor.rgb, chloroticTone, uChlorosis * (0.32 + 0.42 * (1.0 - centerGutter)));
+
+          vec3 bleachTone = vec3(0.64, 0.66, 0.24);
+          diffuseColor.rgb = mix(diffuseColor.rgb, bleachTone, uHeatBleach * (0.38 + 0.45 * edgeMask + 0.25 * tipMask));
+
+          // Saturated wet cuticle deepening
+          diffuseColor.rgb *= mix(1.0, 0.78, uWet);
+
+          // Warm smoky olive-ash patina (preserves venation, never pitch black)
+          float ashGrain = 0.62 + 0.38 * nFine;
+          float sootPatch = uSoot * (0.38 + 0.48 * centerGutter + 0.16 * edgeMask) * (0.70 + 0.30 * nMed) * ashGrain;
+          vec3 oliveAshPatina = mix(vec3(0.22, 0.20, 0.15), vec3(0.28, 0.25, 0.19), nMed);
+          diffuseColor.rgb = mix(diffuseColor.rgb, oliveAshPatina, clamp(sootPatch * 0.54, 0.0, 0.52));
+
+          // Matte desert ochre mineral dust patina
+          float dustMask = uDust * (0.55 + 0.45 * nFine) * (0.65 + 0.35 * centerGutter + 0.2 * edgeMask);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.59, 0.36), clamp(dustMask * 0.76, 0.0, 0.80));
+
+          // Delicate crystalline frost rime along leaf margins and distal tip
+          float crystalRidge = 1.0 - abs(leafNoise(vMapUv * vec2(74.0, 136.0)) * 2.0 - 1.0);
+          float crystalFine = pow(clamp(crystalRidge, 0.0, 1.0), 1.8);
+          float lacyBand = smoothstep(0.32, 0.495, abs(vMapUv.x - 0.5)) * 0.88 + smoothstep(0.72, 0.985, vMapUv.y) * 0.95;
+          float rimeMask = uFrost * clamp(lacyBand, 0.0, 1.0) * smoothstep(0.18, 0.82, crystalFine * 0.65 + nFine * 0.35);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.87, 0.95, 1.0), clamp(rimeMask * 0.92, 0.0, 0.92));
+        #endif`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        #ifdef USE_MAP
+          roughnessFactor = mix(roughnessFactor, 0.78, clamp(uSoot * 0.75, 0.0, 0.78));
+          roughnessFactor = mix(roughnessFactor, 0.94, clamp(uDust * 0.90, 0.0, 0.92));
+          roughnessFactor = mix(roughnessFactor, 0.10, clamp(uWet, 0.0, 1.0));
+        #endif`
+      );
+  };
+
+  return mat;
+}
+
+// ── Parametric Leaf Geometry & Zero-Allocation Dynamic Morphing ──────────────
+function evaluateLeafPoint(u, v, length, width, droopFactor, curlFactor, out) {
+  const vc = Math.min(Math.max(v, 0.0001), 1.0);
+  const uc = Math.min(Math.max(u, -1.0), 1.0);
+  const absU = Math.abs(uc);
+  const taper = Math.max(Math.sin(Math.pow(vc, 0.65) * Math.PI), 0.02);
+
+  const inwardShrink = 1.0 - curlFactor * 0.24 * Math.pow(absU, 2.0) * Math.sin(vc * Math.PI);
+  const x = uc * (width * 0.5) * taper * inwardShrink;
+
+  const fold = -Math.pow(absU, 1.5) * (width * 0.18) * taper;
+  const edgeCurl = curlFactor * width * 0.15 * Math.pow(absU, 2.2) * Math.sin(vc * Math.PI);
+
+  const droopMult = Math.max(0.06, 0.16 + droopFactor * 0.34);
+  const longDroop = -Math.pow(vc, 1.8) * (length * droopMult);
+  const tipHook = vc > 0.62 ? -Math.pow((vc - 0.62) / 0.38, 2.1) * (length * 0.22 * curlFactor) : 0;
+
+  const z = fold + edgeCurl + longDroop + tipHook;
+  const y = vc * length - Math.abs(longDroop + tipHook) * 0.16;
+  out.set(x, y, z);
+}
+
+function createDynamicLeafGeometry(length, width) {
+  const segX = 16;
+  const segY = 28;
+  const geo = new THREE.PlaneGeometry(width, length, segX, segY);
+  const count = geo.attributes.position.count;
+  const uvArr = geo.attributes.uv.array;
+  const meta = new Float32Array(count * 2);
+
+  for (let i = 0; i < count; i++) {
+    meta[i * 2] = uvArr[i * 2] * 2 - 1;
+    meta[i * 2 + 1] = uvArr[i * 2 + 1];
+  }
+
+  geo.userData = { length, width, meta };
+  updateLeafGeometry(geo, 0.0, 0.0);
+  return geo;
+}
+
+const _leafPt = new THREE.Vector3();
+function updateLeafGeometry(geo, droopFactor, curlFactor) {
+  const { length, width, meta } = geo.userData;
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    evaluateLeafPoint(meta[i * 2], meta[i * 2 + 1], length, width, droopFactor, curlFactor, _leafPt);
+    pos.setXYZ(i, _leafPt.x, _leafPt.y, _leafPt.z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+}
+
+// ── Tapered Dynamic CatmullRomCurve3 Stalk Builder ───────────────────────────
+function createTaperedStalkGeometry(tubularSegs = 28, radialSegs = 10) {
+  const vertCount = (tubularSegs + 1) * (radialSegs + 1);
+  const positions = new Float32Array(vertCount * 3);
+  const normals = new Float32Array(vertCount * 3);
+  const indices = [];
+
+  for (let i = 0; i < tubularSegs; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const a = i * (radialSegs + 1) + j;
+      const b = (i + 1) * (radialSegs + 1) + j;
+      const c = (i + 1) * (radialSegs + 1) + (j + 1);
+      const d = i * (radialSegs + 1) + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setIndex(indices);
+  geo.userData = { tubularSegs, radialSegs };
+  return geo;
+}
+
+const _pTmp = new THREE.Vector3();
+const _tTmp = new THREE.Vector3();
+const _nVec = new THREE.Vector3();
+const _bVec = new THREE.Vector3();
+const _upRef = new THREE.Vector3(0, 0, 1);
+const _altRef = new THREE.Vector3(1, 0, 0);
+const _worldUp = new THREE.Vector3(0, 1, 0);
+const _leafX = new THREE.Vector3();
+const _leafY = new THREE.Vector3();
+const _leafZ = new THREE.Vector3();
+const _basisMat = new THREE.Matrix4();
+
+function updateStalkMesh(stemData, droopOffset) {
+  const { cfg, baseOffset, curve, stalkGeo, leafAnchor, twistOffset, pitchBias, baseAnchorQuat } = stemData;
+  const cosA = Math.cos(cfg.azimuth);
+  const sinA = Math.sin(cfg.azimuth);
+
+  const pts = curve.points;
+  pts[0].set(cosA * baseOffset, 0, sinA * baseOffset);
+  pts[1].set(cosA * baseOffset * 1.45, cfg.height * 0.36, sinA * baseOffset * 1.45);
+  pts[2].set(
+    cosA * (cfg.reach * (0.55 + droopOffset * 0.08)),
+    cfg.height * (0.76 - droopOffset * 0.14),
+    sinA * (cfg.reach * (0.55 + droopOffset * 0.08))
+  );
+  pts[3].set(
+    cosA * (cfg.reach * (1.0 + droopOffset * 0.05)),
+    Math.max(0.28, cfg.height - cfg.droop * 0.28 - droopOffset * 0.36),
+    sinA * (cfg.reach * (1.0 + droopOffset * 0.05))
+  );
+
+  const { tubularSegs, radialSegs } = stalkGeo.userData;
+  const posAttr = stalkGeo.attributes.position;
+  const normAttr = stalkGeo.attributes.normal;
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const t = i / tubularSegs;
+    curve.getPoint(t, _pTmp);
+    curve.getTangent(t, _tTmp).normalize();
+
+    if (i === 0) {
+      const ref = Math.abs(_tTmp.z) < 0.9 ? _upRef : _altRef;
+      _nVec.crossVectors(_tTmp, ref).normalize();
+    } else {
+      _nVec.addScaledVector(_tTmp, -_nVec.dot(_tTmp)).normalize();
+    }
+    _bVec.crossVectors(_tTmp, _nVec).normalize();
+
+    const radius = 0.0105 * (1.0 - 0.50 * t);
+
+    for (let j = 0; j <= radialSegs; j++) {
+      const theta = (j / radialSegs) * Math.PI * 2;
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+
+      const nx = cosT * _nVec.x + sinT * _bVec.x;
+      const ny = cosT * _nVec.y + sinT * _bVec.y;
+      const nz = cosT * _nVec.z + sinT * _bVec.z;
+
+      const idx = i * (radialSegs + 1) + j;
+      posAttr.setXYZ(idx, _pTmp.x + nx * radius, _pTmp.y + ny * radius, _pTmp.z + nz * radius);
+      normAttr.setXYZ(idx, nx, ny, nz);
+    }
+  }
+  posAttr.needsUpdate = true;
+  normAttr.needsUpdate = true;
+  stalkGeo.computeBoundingSphere();
+
+  leafAnchor.position.copy(pts[3]);
+  curve.getTangent(1.0, _leafY).normalize();
+  _leafX.crossVectors(_leafY, _worldUp);
+  if (_leafX.lengthSq() < 1e-6) {
+    _leafX.set(1, 0, 0);
+  } else {
+    _leafX.normalize();
+  }
+  _leafZ.crossVectors(_leafX, _leafY).normalize();
+  _basisMat.makeBasis(_leafX, _leafY, _leafZ);
+  leafAnchor.quaternion.setFromRotationMatrix(_basisMat);
+  leafAnchor.rotateY(twistOffset);
+  leafAnchor.rotateX(pitchBias - droopOffset * 0.42);
+  baseAnchorQuat.copy(leafAnchor.quaternion);
+}
+
+// ── Build Complete Botanical Plant & Leaf-Attached Droplets ──────────────────
+const stemMat = new THREE.MeshStandardMaterial({
+  color: 0x3b7139,
+  roughness: 0.50,
+  metalness: 0.03,
+});
+
+function buildBotanicalPlant(soilY) {
+  const root = new THREE.Group();
+  const matureTex = createLeafCanvasTexture(false);
+  const youngTex = createLeafCanvasTexture(true);
+  const normalTex = createLeafNormalMap();
+
+  const matureLeafMat = createAtmosphericLeafMaterial(matureTex, normalTex, 'mature');
+  const youngLeafMat = createAtmosphericLeafMaterial(youngTex, normalTex, 'young');
+
+  const stemConfigs = [
+    { azimuth: 0.1,  reach: 0.72, height: 1.15, leafScale: 1.05, droop: 0.45 },
+    { azimuth: 0.7,  reach: 0.85, height: 1.30, leafScale: 1.15, droop: 0.55 },
+    { azimuth: 1.3,  reach: 0.65, height: 1.45, leafScale: 0.95, droop: 0.35 },
+    { azimuth: 1.9,  reach: 0.90, height: 1.25, leafScale: 1.20, droop: 0.60 },
+    { azimuth: 2.5,  reach: 0.70, height: 1.50, leafScale: 1.00, droop: 0.40 },
+    { azimuth: 3.1,  reach: 0.82, height: 1.35, leafScale: 1.10, droop: 0.50 },
+    { azimuth: 3.7,  reach: 0.95, height: 1.20, leafScale: 1.22, droop: 0.65 },
+    { azimuth: 4.3,  reach: 0.60, height: 1.55, leafScale: 0.90, droop: 0.30 },
+    { azimuth: 4.9,  reach: 0.88, height: 1.38, leafScale: 1.15, droop: 0.52 },
+    { azimuth: 5.5,  reach: 0.75, height: 1.42, leafScale: 1.05, droop: 0.42 },
+    { azimuth: 6.0,  reach: 0.55, height: 1.62, leafScale: 0.85, droop: 0.25, young: true },
+  ];
+
+  const dropletGeo = new THREE.SphereGeometry(0.011, 10, 8);
+  dropletGeo.scale(1.0, 1.25, 0.55);
+  const dropletMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe6f7ff,
+    roughness: 0.04,
+    metalness: 0.0,
+    transmission: 0.75,
+    ior: 1.333,
+    transparent: true,
+    opacity: 0.88,
+    clearcoat: 1.0,
+  });
+
+  const stems = [];
+  const leafMeshes = [];
+
+  stemConfigs.forEach((cfg, idx) => {
+    const stemGroup = new THREE.Group();
+    const baseOffset = 0.08 + ((idx * 0.037) % 0.06);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(),
+      new THREE.Vector3(),
+      new THREE.Vector3(),
+      new THREE.Vector3(),
+    ]);
+
+    const stalkGeo = createTaperedStalkGeometry(28, 10);
+    const stalkMesh = new THREE.Mesh(stalkGeo, stemMat);
+    stalkMesh.castShadow = true;
+    stalkMesh.receiveShadow = true;
+    stemGroup.add(stalkMesh);
+
+    const leafAnchor = new THREE.Group();
+    const leafGeo = createDynamicLeafGeometry(0.76 * cfg.leafScale, 0.43 * cfg.leafScale);
+    const leafMat = cfg.young ? youngLeafMat : matureLeafMat;
+    const leafMesh = new THREE.Mesh(leafGeo, leafMat);
+    leafMesh.castShadow = true;
+    leafMesh.receiveShadow = true;
+    leafMesh.userData = { stemIdx: idx };
+    leafAnchor.add(leafMesh);
+    leafMeshes.push(leafMesh);
+
+    // Water beads attached directly to leafMesh so they stay locked onto moving leaves
+    const droplets = [];
+    const dropUVs = [
+      [0.24, 0.36, 0.95],
+      [-0.28, 0.54, 1.15],
+      [0.16, 0.72, 0.85],
+      [-0.12, 0.86, 0.75],
+    ];
+    dropUVs.forEach(([du, dv, ds]) => {
+      const dm = new THREE.Mesh(dropletGeo, dropletMat);
+      dm.visible = false;
+      dm.userData = { u: du, v: dv, baseScale: ds };
+      leafMesh.add(dm);
+      droplets.push(dm);
+    });
+
+    stemGroup.add(leafAnchor);
+
+    const cosA = Math.cos(cfg.azimuth);
+    const sinA = Math.sin(cfg.azimuth);
+    const stemData = {
+      cfg,
+      idx,
+      cosA,
+      sinA,
+      baseOffset,
+      curve,
+      stalkGeo,
+      leafGeo,
+      leafAnchor,
+      leafMesh,
+      stemGroup,
+      droplets,
+      baseAnchorQuat: new THREE.Quaternion(),
+      radialAxis: new THREE.Vector3(-sinA, 0, cosA),
+      twistOffset: ((idx * 1.618) % 1 - 0.5) * 0.34,
+      pitchBias: 0.16,
+      phase: idx * 0.65,
+      ampScale: 0.8 + ((idx * 0.31) % 0.45),
+      rainImpulse: 0,
+      stemSpringPos: 0,
+      stemSpringVel: 0,
+      leafSpringPos: 0,
+      leafSpringVel: 0,
+      twistSpringPos: 0,
+      twistSpringVel: 0,
+      queuedImpulses: [],
+    };
+
+    updateStalkMesh(stemData, 0);
+    stemGroup.userData = stemData;
+    root.add(stemGroup);
+    stems.push(stemData);
+  });
+
+  root.position.y = soilY;
+  return { root, stems, leafMeshes, matureLeafMat, youngLeafMat, dropletMat };
+}
+
+const _dropPt = new THREE.Vector3();
+const _dropU = new THREE.Vector3();
+const _dropV = new THREE.Vector3();
+const _dropTanU = new THREE.Vector3();
+const _dropTanV = new THREE.Vector3();
+const _dropNorm = new THREE.Vector3();
+const _zAxis = new THREE.Vector3(0, 0, 1);
+
+function updateLeafDroplets(stems, droop, curl, wetAmount) {
+  const show = wetAmount > 0.04;
+  const sFactor = Math.min(1.0, wetAmount * 1.15);
+  for (const st of stems) {
+    const { length, width } = st.leafGeo.userData;
+    for (const d of st.droplets) {
+      d.visible = show;
+      if (!show) continue;
+      const { u, v, baseScale } = d.userData;
+      evaluateLeafPoint(u, v, length, width, droop, curl, _dropPt);
+      evaluateLeafPoint(u + 0.02, v, length, width, droop, curl, _dropU);
+      evaluateLeafPoint(u, v + 0.02, length, width, droop, curl, _dropV);
+      _dropTanU.subVectors(_dropU, _dropPt);
+      _dropTanV.subVectors(_dropV, _dropPt);
+      _dropNorm.crossVectors(_dropTanU, _dropTanV).normalize();
+      if (_dropNorm.z < 0) _dropNorm.negate();
+
+      const s = baseScale * sFactor;
+      d.position.copy(_dropPt).addScaledVector(_dropNorm, 0.0042 * s);
+      d.quaternion.setFromUnitVectors(_zAxis, _dropNorm);
+      d.scale.set(s, s, s);
+    }
+  }
+}
+
+// ── Atmospheric Particle & Soft Velocity Streak System ───────────────────────
+function createSoftParticleTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  g.addColorStop(0.7, 'rgba(255,255,255,0.12)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+function createAtmosphericParticles() {
+  const group = new THREE.Group();
+
+  // Soft haze / mist / ice-crystal motes (hidden cleanly in Clear Breeze, Summer Heat, Fresh Rain)
+  const count = 200;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(count * 3);
+  const pSeeds = new Float32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    pPos[i * 3] = (Math.random() - 0.5) * 6.5;
+    pPos[i * 3 + 1] = Math.random() * 3.8 + 0.05;
+    pPos[i * 3 + 2] = (Math.random() - 0.5) * 5.2;
+    pSeeds[i] = Math.random() * 100;
+  }
+
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({
+    map: createSoftParticleTexture(),
+    color: 0xffffff,
+    size: 0.25,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+  });
+  const points = new THREE.Points(pGeo, pMat);
+  group.add(points);
+
+  // Soft translucent streaks for Fresh Rain & Dust Storm (with subtle per-vertex fade)
+  const streakCount = 175;
+  const sGeo = new THREE.BufferGeometry();
+  const sPos = new Float32Array(streakCount * 6);
+  const sCol = new Float32Array(streakCount * 6);
+  const sAnchors = new Float32Array(streakCount * 3);
+  const sSpeeds = new Float32Array(streakCount);
+
+  for (let i = 0; i < streakCount; i++) {
+    sAnchors[i * 3] = (Math.random() - 0.5) * 6.8;
+    sAnchors[i * 3 + 1] = Math.random() * 4.4;
+    sAnchors[i * 3 + 2] = (Math.random() - 0.5) * 4.8;
+    sSpeeds[i] = 0.72 + Math.random() * 0.55;
+  }
+  sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  sGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+  const sMat = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const streaks = new THREE.LineSegments(sGeo, sMat);
+  group.add(streaks);
+
+  const tmpColor = new THREE.Color();
+  const tailColor = new THREE.Color();
+
+  function update(delta, elapsed, cfg) {
+    const fadeRate = Math.min(1.0, delta * 7.5);
+    tmpColor.set(cfg.color);
+    pMat.color.lerp(tmpColor, fadeRate);
+    pMat.size += (cfg.size - pMat.size) * fadeRate;
+    pMat.opacity += (cfg.opacity - pMat.opacity) * fadeRate;
+    points.visible = pMat.opacity > 0.008;
+
+    if (points.visible) {
+      const arr = pGeo.attributes.position.array;
+      for (let i = 0; i < count; i++) {
+        const ix = i * 3;
+        const seed = pSeeds[i];
+        arr[ix] += (cfg.vx + Math.sin(elapsed * 0.7 + seed) * 0.09) * delta;
+        arr[ix + 1] += (cfg.vy + Math.cos(elapsed * 0.9 + seed) * 0.05) * delta;
+        arr[ix + 2] += Math.sin(elapsed * 0.5 + seed * 1.3) * 0.06 * delta;
+
+        if (arr[ix] > 3.4) arr[ix] = -3.4;
+        if (arr[ix] < -3.4) arr[ix] = 3.4;
+        if (arr[ix + 1] > 3.9) arr[ix + 1] = 0.08;
+        if (arr[ix + 1] < 0.02) arr[ix + 1] = 3.7;
+      }
+      pGeo.attributes.position.needsUpdate = true;
+    }
+
+    const targetStreakOpacity = cfg.streaks === 'rain' ? 0.34 : cfg.streaks === 'dust' ? 0.32 : 0.0;
+    sMat.opacity += (targetStreakOpacity - sMat.opacity) * fadeRate;
+    streaks.visible = sMat.opacity > 0.008;
+
+    if (streaks.visible) {
+      const isDust = cfg.streaks === 'dust';
+      tmpColor.set(isDust ? '#cfa56e' : '#8ec4ea');
+      tailColor.set(isDust ? '#ebd6b8' : '#e6f3fc');
+
+      const vx = isDust ? 9.2 : 0.85;
+      const vy = isDust ? -0.42 : -8.6;
+      const vz = isDust ? 0.65 : 0.12;
+      const lenScale = isDust ? 0.046 : 0.038;
+
+      const sArr = sGeo.attributes.position.array;
+      const cArr = sGeo.attributes.color.array;
+      for (let i = 0; i < streakCount; i++) {
+        const sp = sSpeeds[i];
+        const aIdx = i * 3;
+        sAnchors[aIdx] += vx * sp * delta;
+        sAnchors[aIdx + 1] += vy * sp * delta;
+        sAnchors[aIdx + 2] += vz * sp * delta;
+
+        if (sAnchors[aIdx] > 3.6) sAnchors[aIdx] = -3.6;
+        if (sAnchors[aIdx] < -3.6) sAnchors[aIdx] = 3.6;
+        if (sAnchors[aIdx + 1] < 0.0) sAnchors[aIdx + 1] = 4.3;
+        if (sAnchors[aIdx + 1] > 4.4) sAnchors[aIdx + 1] = 0.1;
+
+        const out = i * 6;
+        sArr[out] = sAnchors[aIdx];
+        sArr[out + 1] = sAnchors[aIdx + 1];
+        sArr[out + 2] = sAnchors[aIdx + 2];
+        sArr[out + 3] = sAnchors[aIdx] - vx * sp * lenScale;
+        sArr[out + 4] = sAnchors[aIdx + 1] - vy * sp * lenScale;
+        sArr[out + 5] = sAnchors[aIdx + 2] - vz * sp * lenScale;
+
+        cArr[out] = tmpColor.r;
+        cArr[out + 1] = tmpColor.g;
+        cArr[out + 2] = tmpColor.b;
+        cArr[out + 3] = tailColor.r;
+        cArr[out + 4] = tailColor.g;
+        cArr[out + 5] = tailColor.b;
+      }
+      sGeo.attributes.position.needsUpdate = true;
+      sGeo.attributes.color.needsUpdate = true;
+    }
+  }
+
+  return { group, update };
+}
+
+// ── Assemble Scene ───────────────────────────────────────────────────────────
+const potObj = buildModernPot();
+scene.add(potObj.group);
+setProgress(52);
+
+const plantObj = buildBotanicalPlant(potObj.soilHeight);
+scene.add(plantObj.root);
+setProgress(78);
+
+const weatherParticles = createAtmosphericParticles();
+scene.add(weatherParticles.group);
+setProgress(92);
+
+const clock = new THREE.Clock();
+
+// ── Interactive Leaf Raycasting & Damped Spring Recoil Physics ───────────────
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+const _hitTip = new THREE.Vector3();
+const _otherTip = new THREE.Vector3();
+const _leafZWorld = new THREE.Vector3();
+const _leafXWorld = new THREE.Vector3();
+const _anchorQuatWorld = new THREE.Quaternion();
+
+let pointerDownXY = { x: 0, y: 0 };
+let isDragging = false;
+
+function triggerLeafTap(clientX, clientY) {
+  pointerNDC.set(
+    (clientX / window.innerWidth) * 2 - 1,
+    -(clientY / window.innerHeight) * 2 + 1
+  );
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObjects(plantObj.leafMeshes, false);
+  if (!hits.length) return;
+
+  const hit = hits[0];
+  const hitIdx = hit.object.userData.stemIdx;
+  const hitStem = plantObj.stems[hitIdx];
+  if (!hitStem) return;
+
+  hitStem.leafAnchor.getWorldQuaternion(_anchorQuatWorld);
+  _leafZWorld.set(0, 0, 1).applyQuaternion(_anchorQuatWorld);
+  _leafXWorld.set(1, 0, 0).applyQuaternion(_anchorQuatWorld);
+
+  const rayDir = raycaster.ray.direction;
+  const normalPush = rayDir.dot(_leafZWorld);
+  const sideBias = rayDir.dot(_leafXWorld);
+  const now = clock.getElapsedTime();
+
+  // Direct impulse on tapped leaf and stem (downward & away from tap)
+  const leafKick = (normalPush - 0.55) * 0.95;
+  hitStem.leafSpringVel += leafKick;
+  hitStem.stemSpringVel += 0.65;
+  hitStem.twistSpringVel += (sideBias >= 0 ? 1 : -1) * 0.85;
+
+  // Ripple outward to neighboring stems based on 3D proximity
+  hitStem.leafAnchor.getWorldPosition(_hitTip);
+  for (const other of plantObj.stems) {
+    if (other.idx === hitIdx) continue;
+    other.leafAnchor.getWorldPosition(_otherTip);
+    const dist = _hitTip.distanceTo(_otherTip);
+    if (dist > 1.45) continue;
+
+    const falloff = Math.pow(1.0 - dist / 1.45, 1.45);
+    other.queuedImpulses.push({
+      triggerAt: now + dist * 0.085,
+      leafVel: leafKick * falloff * 0.58,
+      stemVel: 0.48 * falloff,
+      twistVel: (other.idx % 2 === 0 ? 1 : -1) * 0.35 * falloff,
+    });
+  }
+}
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  pointerDownXY = { x: e.clientX, y: e.clientY };
+  isDragging = true;
+});
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (isDragging || e.pointerType === 'touch') return;
+  pointerNDC.set(
+    (e.clientX / window.innerWidth) * 2 - 1,
+    -(e.clientY / window.innerHeight) * 2 + 1
+  );
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObjects(plantObj.leafMeshes, false);
+  renderer.domElement.classList.toggle('is-leaf-hover', hits.length > 0);
+});
+
+renderer.domElement.addEventListener('pointerup', (e) => {
+  isDragging = false;
+  const dx = e.clientX - pointerDownXY.x;
+  const dy = e.clientY - pointerDownXY.y;
+  if (dx * dx + dy * dy < 36) {
+    triggerLeafTap(e.clientX, e.clientY);
+  }
+});
+
+// ── Regime Selection & Minimalist UI Hydration ───────────────────────────────
+let activeIdx = 0;
+let autoCycle = false;
+let lastCycleTime = 0;
+
+const tabsEl = document.getElementById('regime-tabs');
+const pillButtons = [];
+
+WEATHER_REGIMES.forEach((regime, idx) => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'regime-tab';
+  btn.setAttribute('role', 'tab');
+  btn.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
+  btn.setAttribute('aria-label', `${idx + 1}. ${regime.name}`);
+
+  const iconSpan = document.createElement('span');
+  iconSpan.className = 'regime-icon';
+  iconSpan.setAttribute('aria-hidden', 'true');
+  iconSpan.textContent = regime.icon;
+
+  const labelSpan = document.createElement('span');
+  labelSpan.textContent = regime.name;
+
+  btn.append(iconSpan, labelSpan);
+  btn.addEventListener('click', () => {
+    stopAutoTour();
+    selectRegime(idx);
+  });
+  tabsEl.appendChild(btn);
+  pillButtons.push(btn);
+});
+
+function updateUI(r) {
+  document.getElementById('brand-dot').style.backgroundColor = r.mood.dot;
+  document.getElementById('mood-dot').style.backgroundColor = r.mood.dot;
+  document.getElementById('capsule-title').textContent = `${r.name} · ${r.temp}`;
+  document.getElementById('capsule-sentence').textContent = r.sentence;
+
+  const pill = document.getElementById('action-pill');
+  pill.textContent = r.actionPill;
+  pill.style.backgroundColor = r.mood.bg;
+  pill.style.color = r.mood.fg;
+
+  document.getElementById('d-air').textContent = r.details.airFeel;
+  document.getElementById('d-plant').textContent = r.details.plantResponse;
+  document.getElementById('d-window').textContent = r.details.outsideWindow;
+
+  document.getElementById('studio-backdrop').style.background = r.scene.vignette;
+}
+
+function selectRegime(idx) {
+  activeIdx = (idx + WEATHER_REGIMES.length) % WEATHER_REGIMES.length;
+  const r = WEATHER_REGIMES[activeIdx];
+  pillButtons.forEach((btn, i) => {
+    btn.setAttribute('aria-selected', i === activeIdx ? 'true' : 'false');
+  });
+  pillButtons[activeIdx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  updateUI(r);
+}
+
+const cycleBtn = document.getElementById('btn-cycle');
+const iconPlay = document.getElementById('icon-play');
+const iconPause = document.getElementById('icon-pause');
+
+function syncTourIcons() {
+  cycleBtn.setAttribute('aria-pressed', String(autoCycle));
+  cycleBtn.setAttribute('aria-label', autoCycle ? 'Pause auto tour' : 'Play auto tour');
+  iconPlay.hidden = autoCycle;
+  iconPause.hidden = !autoCycle;
+}
+
+function stopAutoTour() {
+  if (!autoCycle) return;
+  autoCycle = false;
+  syncTourIcons();
+}
+
+cycleBtn.addEventListener('click', () => {
+  autoCycle = !autoCycle;
+  lastCycleTime = clock.getElapsedTime();
+  syncTourIcons();
+});
+
+document.getElementById('btn-reset').addEventListener('click', resetCamera);
+
+// Embed mode: hide internal UI when ?embed=1 is passed
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('embed') === '1') {
+  const topDock = document.querySelector('.top-dock');
+  const bottomCapsule = document.querySelector('.status-capsule');
+  const popover = document.getElementById('details-popover');
+  if (topDock) topDock.style.display = 'none';
+  if (bottomCapsule) bottomCapsule.style.display = 'none';
+  if (popover) popover.style.display = 'none';
+}
+
+// Conversation mode from parent: the plant perks up when listened to and pulses while talking
+const TALK_LEVELS = { idle: 0, listening: 0.3, thinking: 0.15, speaking: 1 };
+let talkTarget = 0;
+let talk = 0;
+
+// Listen for dynamic regime updates from parent window
+window.addEventListener('message', (event) => {
+  if (event.data?.type === 'SET_REGIME' && typeof event.data.regimeIndex === 'number') {
+    const idx = Math.max(0, Math.min(7, event.data.regimeIndex));
+    selectRegime(idx);
+  }
+});
+
+// Details Popover Toggle
+const detailsBtn = document.getElementById('btn-details');
+const detailsPopover = document.getElementById('details-popover');
+
+function setDetailsOpen(open) {
+  detailsPopover.hidden = !open;
+  detailsBtn.setAttribute('aria-expanded', String(open));
+}
+
+detailsBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setDetailsOpen(detailsPopover.hidden);
+});
+
+document.addEventListener('click', (e) => {
+  if (!detailsPopover.hidden && !detailsPopover.contains(e.target) && !detailsBtn.contains(e.target)) {
+    setDetailsOpen(false);
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !detailsPopover.hidden) {
+    setDetailsOpen(false);
+    detailsBtn.focus();
+  } else if (e.key >= '1' && e.key <= '8') {
+    stopAutoTour();
+    selectRegime(Number(e.key) - 1);
+  } else if (e.key === 'ArrowRight') {
+    stopAutoTour();
+    selectRegime(activeIdx + 1);
+  } else if (e.key === 'ArrowLeft') {
+    stopAutoTour();
+    selectRegime(activeIdx - 1);
+  }
+});
+
+// ── Live Smooth Interpolation State ──────────────────────────────────────────
+const state = {
+  droop: WEATHER_REGIMES[0].plant.droop,
+  curl: WEATHER_REGIMES[0].plant.curl,
+  stalkDroop: WEATHER_REGIMES[0].plant.stalkDroop,
+  windAmp: WEATHER_REGIMES[0].wind.amp,
+  windPeriod: WEATHER_REGIMES[0].wind.period,
+  gustBias: WEATHER_REGIMES[0].wind.gustBias,
+  flutterFreq: WEATHER_REGIMES[0].wind.flutterFreq,
+  flutterAmp: WEATHER_REGIMES[0].wind.flutterAmp,
+  torsionAmp: WEATHER_REGIMES[0].wind.torsionAmp,
+  rainPatter: WEATHER_REGIMES[0].wind.rainPatter,
+  lastGeomDroop: -999,
+  lastGeomCurl: -999,
+  lastGeomStalk: -999,
+  lastDropletWet: -999,
+};
+
+function applyRegimeImmediate(idx) {
+  const r = WEATHER_REGIMES[idx];
+  const sc = r.scene;
+  const pl = r.plant;
+  const wd = r.wind;
+
+  scene.background.set(sc.bg);
+  scene.fog.color.set(sc.fog);
+  scene.fog.density = sc.fogDensity;
+  renderer.toneMappingExposure = sc.exposure;
+  shadowPlaneMat.opacity = sc.shadowOpacity;
+  contactShadowMat.opacity = sc.contactShadow;
+
+  sunLight.color.set(sc.keyColor);
+  sunLight.intensity = sc.keyIntensity;
+  sunLight.position.set(sc.keyPos[0], sc.keyPos[1], sc.keyPos[2]);
+
+  hemiLight.color.set(sc.hemiSky);
+  hemiLight.groundColor.set(sc.hemiGround);
+  hemiLight.intensity = sc.hemiIntensity;
+
+  rimLight.color.set(sc.rimColor);
+  rimLight.intensity = sc.rimIntensity;
+
+  leafUniforms.uLeafTint.value.set(pl.tint);
+  leafUniforms.uChlorosis.value = pl.chlorosis;
+  leafUniforms.uSoot.value = pl.soot;
+  leafUniforms.uDust.value = pl.dust;
+  leafUniforms.uFrost.value = pl.frost;
+  leafUniforms.uHeatBleach.value = pl.heatBleach;
+  leafUniforms.uWet.value = pl.wet;
+
+  [plantObj.matureLeafMat, plantObj.youngLeafMat].forEach((m) => {
+    m.roughness = pl.roughness;
+    m.clearcoat = pl.clearcoat;
+    m.clearcoatRoughness = pl.clearcoatRoughness;
+    m.sheen = pl.sheen;
+    m.sheenColor.set(pl.sheenColor);
+  });
+
+  stemMat.color.set(pl.stemColor);
+  stemMat.roughness = pl.stemRoughness;
+
+  potUniforms.uPotWet.value = pl.potWet;
+  potUniforms.uPotDust.value = pl.potDust;
+  potUniforms.uPotFrost.value = pl.frost;
+
+  potObj.rimFrostMat.opacity = pl.frost > 0.2 ? 0.90 : 0.0;
+  potObj.rimFrostMesh.visible = potObj.rimFrostMat.opacity > 0.015;
+
+  state.droop = pl.droop;
+  state.curl = pl.curl;
+  state.stalkDroop = pl.stalkDroop;
+  state.windAmp = wd.amp;
+  state.windPeriod = wd.period;
+  state.gustBias = wd.gustBias;
+  state.flutterFreq = wd.flutterFreq;
+  state.flutterAmp = wd.flutterAmp;
+  state.torsionAmp = wd.torsionAmp;
+  state.rainPatter = wd.rainPatter;
+}
+
+selectRegime(0);
+applyRegimeImmediate(0);
+
+const _cTarget = new THREE.Color();
+const _vTarget = new THREE.Vector3();
+const _dipQuat = new THREE.Quaternion();
+const _stemBendQuat = new THREE.Quaternion();
+const _stemEuler = new THREE.Euler();
+const _localXAxis = new THREE.Vector3(1, 0, 0);
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.05);
+  const t = clock.getElapsedTime();
+  const lerpRate = 1.0 - Math.exp(-delta * 4.2);
+
+  if (autoCycle && t - lastCycleTime > 5.0) {
+    lastCycleTime = t;
+    selectRegime(activeIdx + 1);
+  }
+
+  const target = WEATHER_REGIMES[activeIdx];
+  const sc = target.scene;
+  const pl = target.plant;
+  const wd = target.wind;
+
+  // 1. Lighting, Background & Atmospheric Fog
+  _cTarget.set(sc.bg);
+  scene.background.lerp(_cTarget, lerpRate);
+  _cTarget.set(sc.fog);
+  scene.fog.color.lerp(_cTarget, lerpRate);
+  scene.fog.density += (sc.fogDensity - scene.fog.density) * lerpRate;
+  renderer.toneMappingExposure += (sc.exposure - renderer.toneMappingExposure) * lerpRate;
+  shadowPlaneMat.opacity += (sc.shadowOpacity - shadowPlaneMat.opacity) * lerpRate;
+  contactShadowMat.opacity += (sc.contactShadow - contactShadowMat.opacity) * lerpRate;
+
+  _cTarget.set(sc.keyColor);
+  sunLight.color.lerp(_cTarget, lerpRate);
+  sunLight.intensity += (sc.keyIntensity - sunLight.intensity) * lerpRate;
+  _vTarget.set(sc.keyPos[0], sc.keyPos[1], sc.keyPos[2]);
+  sunLight.position.lerp(_vTarget, lerpRate);
+
+  _cTarget.set(sc.hemiSky);
+  hemiLight.color.lerp(_cTarget, lerpRate);
+  _cTarget.set(sc.hemiGround);
+  hemiLight.groundColor.lerp(_cTarget, lerpRate);
+  hemiLight.intensity += (sc.hemiIntensity - hemiLight.intensity) * lerpRate;
+
+  _cTarget.set(sc.rimColor);
+  rimLight.color.lerp(_cTarget, lerpRate);
+  rimLight.intensity += (sc.rimIntensity - rimLight.intensity) * lerpRate;
+
+  // 2. Leaf, Stem, Soil & Terracotta Pot Surface Transitions
+  _cTarget.set(pl.tint);
+  leafUniforms.uLeafTint.value.lerp(_cTarget, lerpRate);
+  leafUniforms.uChlorosis.value += (pl.chlorosis - leafUniforms.uChlorosis.value) * lerpRate;
+  leafUniforms.uSoot.value += (pl.soot - leafUniforms.uSoot.value) * lerpRate;
+  leafUniforms.uDust.value += (pl.dust - leafUniforms.uDust.value) * lerpRate;
+  leafUniforms.uFrost.value += (pl.frost - leafUniforms.uFrost.value) * lerpRate;
+  leafUniforms.uHeatBleach.value += (pl.heatBleach - leafUniforms.uHeatBleach.value) * lerpRate;
+  leafUniforms.uWet.value += (pl.wet - leafUniforms.uWet.value) * lerpRate;
+
+  [plantObj.matureLeafMat, plantObj.youngLeafMat].forEach((m) => {
+    m.roughness += (pl.roughness - m.roughness) * lerpRate;
+    m.clearcoat += (pl.clearcoat - m.clearcoat) * lerpRate;
+    m.clearcoatRoughness += (pl.clearcoatRoughness - m.clearcoatRoughness) * lerpRate;
+    m.sheen += (pl.sheen - m.sheen) * lerpRate;
+    _cTarget.set(pl.sheenColor);
+    m.sheenColor.lerp(_cTarget, lerpRate);
+  });
+
+  _cTarget.set(pl.stemColor);
+  stemMat.color.lerp(_cTarget, lerpRate);
+  stemMat.roughness += (pl.stemRoughness - stemMat.roughness) * lerpRate;
+
+  potUniforms.uPotWet.value += (pl.potWet - potUniforms.uPotWet.value) * lerpRate;
+  potUniforms.uPotDust.value += (pl.potDust - potUniforms.uPotDust.value) * lerpRate;
+  potUniforms.uPotFrost.value += (pl.frost - potUniforms.uPotFrost.value) * lerpRate;
+
+  const targetRimOpacity = pl.frost > 0.2 ? 0.90 : 0.0;
+  potObj.rimFrostMat.opacity += (targetRimOpacity - potObj.rimFrostMat.opacity) * lerpRate;
+  potObj.rimFrostMesh.visible = potObj.rimFrostMat.opacity > 0.015;
+
+  // 3. Turgor Droop, Curl & Attached Leaf Water Droplets
+  state.droop += (pl.droop - state.droop) * lerpRate;
+  state.curl += (pl.curl - state.curl) * lerpRate;
+  state.stalkDroop += (pl.stalkDroop - state.stalkDroop) * lerpRate;
+
+  const geomChanged =
+    Math.abs(state.droop - state.lastGeomDroop) > 0.0006 ||
+    Math.abs(state.curl - state.lastGeomCurl) > 0.0006 ||
+    Math.abs(state.stalkDroop - state.lastGeomStalk) > 0.0006;
+
+  if (geomChanged) {
+    state.lastGeomDroop = state.droop;
+    state.lastGeomCurl = state.curl;
+    state.lastGeomStalk = state.stalkDroop;
+    for (const st of plantObj.stems) {
+      updateStalkMesh(st, state.stalkDroop);
+      updateLeafGeometry(st.leafGeo, state.droop, state.curl);
+    }
+  }
+
+  const currentWet = leafUniforms.uWet.value;
+  if (geomChanged || Math.abs(currentWet - state.lastDropletWet) > 0.002) {
+    state.lastDropletWet = currentWet;
+    updateLeafDroplets(plantObj.stems, state.droop, state.curl, currentWet);
+  }
+
+  // 4. Wind Physics, Radial Bend, Downward Rain Impulses & Spring Recoil
+  state.windAmp += (wd.amp - state.windAmp) * lerpRate;
+  state.windPeriod += (wd.period - state.windPeriod) * lerpRate;
+  state.gustBias += (wd.gustBias - state.gustBias) * lerpRate;
+  state.flutterFreq += (wd.flutterFreq - state.flutterFreq) * lerpRate;
+  state.flutterAmp += (wd.flutterAmp - state.flutterAmp) * lerpRate;
+  state.torsionAmp += (wd.torsionAmp - state.torsionAmp) * lerpRate;
+  state.rainPatter += (wd.rainPatter - state.rainPatter) * lerpRate;
+
+  const baseFreq = (Math.PI * 2) / Math.max(1.2, state.windPeriod);
+  const subSteps = delta > 0.024 ? 2 : 1;
+  const subDt = delta / subSteps;
+
+  for (let idx = 0; idx < plantObj.stems.length; idx++) {
+    const st = plantObj.stems[idx];
+
+    // Process delayed neighbor ripple impulses
+    for (let q = st.queuedImpulses.length - 1; q >= 0; q--) {
+      if (t >= st.queuedImpulses[q].triggerAt) {
+        const imp = st.queuedImpulses[q];
+        st.leafSpringVel += imp.leafVel;
+        st.stemSpringVel += imp.stemVel;
+        st.twistSpringVel += imp.twistVel;
+        st.queuedImpulses.splice(q, 1);
+      }
+    }
+
+    // Damped spring integration (stem radial recoil + leaf pitch/twist recoil)
+    for (let s = 0; s < subSteps; s++) {
+      st.stemSpringVel += (-56.0 * st.stemSpringPos - 5.6 * st.stemSpringVel) * subDt;
+      st.stemSpringPos += st.stemSpringVel * subDt;
+
+      st.leafSpringVel += (-88.0 * st.leafSpringPos - 6.4 * st.leafSpringVel) * subDt;
+      st.leafSpringPos += st.leafSpringVel * subDt;
+
+      st.twistSpringVel += (-72.0 * st.twistSpringPos - 6.0 * st.twistSpringVel) * subDt;
+      st.twistSpringPos += st.twistSpringVel * subDt;
+    }
+
+    // Downward raindrop patters in Fresh Rain
+    if (state.rainPatter > 0.1 && Math.random() < 0.038 * state.rainPatter) {
+      st.rainImpulse = Math.max(st.rainImpulse, 0.065 + Math.random() * 0.045);
+    }
+    st.rainImpulse *= Math.exp(-delta * 7.2);
+
+    // Directional wind + radial bending (windward compression vs leeward streaming)
+    const gust = Math.sin(t * 2.6 + st.phase) * 0.45 + Math.sin(t * 5.7 + idx * 1.4) * 0.25;
+    const primarySway = Math.sin(t * baseFreq + st.phase) * state.windAmp * st.ampScale;
+    const radialAlign = st.cosA; // +1 downwind (+X), -1 windward (-X)
+    const gustWave = state.gustBias * (0.72 + 0.38 * gust);
+    const radialBend = gustWave * (0.45 + 0.35 * radialAlign);
+
+    const rotZ = primarySway - gustWave * 0.85;
+    const rotY =
+      Math.cos(t * baseFreq * 0.72 + st.phase) * (state.windAmp * 0.50) +
+      st.sinA * gustWave * 0.28;
+    const rotX = Math.sin(t * baseFreq * 0.65 + st.phase) * (state.windAmp * 0.25);
+
+    _stemEuler.set(rotX, rotY, rotZ);
+    st.stemGroup.quaternion.setFromEuler(_stemEuler);
+    if (Math.abs(st.stemSpringPos) > 0.0002) {
+      _stemBendQuat.setFromAxisAngle(st.radialAxis, -st.stemSpringPos * 0.085);
+      st.stemGroup.quaternion.premultiply(_stemBendQuat);
+    }
+
+    // Radial stem recoil & gentle raindrop petiole dip around stem's local X axis
+    const anchorDip = -st.rainImpulse * 0.32 - st.stemSpringPos * 0.18 - radialBend * 0.28;
+    _dipQuat.setFromAxisAngle(_localXAxis, anchorDip);
+    st.leafAnchor.quaternion.copy(st.baseAnchorQuat).multiply(_dipQuat);
+
+    // Leaf flutter, torsion & downward rain impulse (-rainImpulse)
+    const crossWindScale = 1.0 + Math.abs(st.sinA) * 0.45;
+    const leafFlutter =
+      Math.sin(t * state.flutterFreq + st.phase * 1.3) * state.flutterAmp * crossWindScale +
+      Math.cos(t * state.flutterFreq * 1.85 + idx) * (state.flutterAmp * 0.4);
+    const torsion =
+      Math.sin(t * (state.flutterFreq * 1.45) + idx * 2.1) * state.torsionAmp * crossWindScale;
+
+    st.leafMesh.rotation.x = leafFlutter - st.rainImpulse + st.leafSpringPos - radialBend * 0.35;
+    st.leafMesh.rotation.y = torsion + st.twistSpringPos;
+    st.leafMesh.rotation.z = Math.cos(t * state.flutterFreq * 0.8 + st.phase) * (state.flutterAmp * 0.55);
+  }
+
+  // 5. Atmospheric Particles & Streaks
+  weatherParticles.update(delta, t, target.particles);
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+// ── Finish Loading & Resize Handling ─────────────────────────────────────────
+setProgress(100);
+setTimeout(() => {
+  const el = document.getElementById('loading');
+  if (el) {
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 380);
+  }
+}, 220);
+
+animate();
+
+window.addEventListener('resize', () => {
+  const aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = aspect;
+  camera.fov = getResponsiveFov(aspect);
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

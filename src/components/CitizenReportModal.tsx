@@ -1,18 +1,6 @@
-import React, { useState } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle,
-  Factory,
-  Flame,
-  HardHat,
-  MapPin,
-  Send,
-  ShieldAlert,
-  Truck,
-  X,
-  Zap,
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { validateIncidentReport } from '../utils/security';
+import { FOCUS, INPUT } from './ui';
 
 interface CitizenReportModalProps {
   isOpen: boolean;
@@ -27,248 +15,179 @@ export interface IncidentReport {
   location: string;
   notes: string;
   timestamp: string;
-  status: 'SUBMITTED' | 'WARD_ESCALATED' | 'VERIFIED';
 }
 
 const CATEGORIES = [
-  { id: 'waste_burning', label: 'Waste Burning', icon: Flame, description: 'Leaves, plastics, garbage' },
-  { id: 'diesel_genset', label: 'Diesel Generator', icon: Zap, description: 'High-capacity generator exhaust' },
-  { id: 'construction_dust', label: 'Construction Dust', icon: HardHat, description: 'Uncovered barrier dust' },
-  { id: 'vehicular_idling', label: 'Fleet Idling', icon: Truck, description: 'Buses or trucks idling in neighborhood' },
-  { id: 'industrial_smoke', label: 'Industrial Plume', icon: Factory, description: 'Dense dark or chemical plume' },
+  { id: 'waste_burning', label: 'Burning waste', description: 'Leaves, plastic, garbage' },
+  { id: 'diesel_genset', label: 'Diesel generator', description: 'Heavy exhaust fumes' },
+  { id: 'construction_dust', label: 'Construction dust', description: 'Uncovered building sites' },
+  { id: 'vehicular_idling', label: 'Idling vehicles', description: 'Buses or trucks left running' },
+  { id: 'industrial_smoke', label: 'Factory smoke', description: 'Dark or chemical plume' },
 ];
 
-export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({
-  isOpen,
-  onClose,
-  currentLocationName,
-}) => {
-  const [selectedCategory, setSelectedCategory] = useState<string>('waste_burning');
-  const [locationText, setLocationText] = useState<string>(currentLocationName);
-  const [notes, setNotes] = useState<string>('');
-  const [photoAttached, setPhotoAttached] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string>('');
-  const [successSubmitted, setSuccessSubmitted] = useState<boolean>(false);
+const STORAGE_KEY = 'aeroguard_incident_reports';
 
-  React.useEffect(() => {
-    setLocationText(currentLocationName);
-  }, [currentLocationName]);
+function loadReports(): IncidentReport[] {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+  } catch {
+    return [];
+  }
+}
 
-  const getStoredReports = (): IncidentReport[] => {
-    try {
-      const raw = localStorage.getItem('aeroguard_incident_reports');
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  };
+export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, onClose, currentLocationName }) => {
+  const [category, setCategory] = useState('waste_burning');
+  const [locationText, setLocationText] = useState(currentLocationName);
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [reports, setReports] = useState<IncidentReport[]>(loadReports);
 
-  const [reportsList, setReportsList] = useState<IncidentReport[]>(getStoredReports());
+  useEffect(() => setLocationText(currentLocationName), [currentLocationName]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage('');
-
-    const validation = validateIncidentReport({
-      category: selectedCategory,
-      notes,
-      location: locationText,
-    });
-
-    if (!validation.valid) {
-      setErrorMessage(validation.error || 'Invalid report payload.');
+    const check = validateIncidentReport({ category, notes, location: locationText });
+    if (!check.valid) {
+      setError(check.error || 'Please check your report and try again.');
       return;
     }
-
-    const catObj = CATEGORIES.find((c) => c.id === selectedCategory);
-    const newReport: IncidentReport = {
+    setError('');
+    const report: IncidentReport = {
       id: `rep_${Date.now()}`,
-      category: selectedCategory,
-      categoryLabel: catObj ? catObj.label : 'Emission incident',
+      category,
+      categoryLabel: CATEGORIES.find((c) => c.id === category)?.label ?? 'Smoke report',
       location: locationText.trim() || currentLocationName,
-      notes: validation.cleanNotes || 'Observed active emission source.',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      status: 'WARD_ESCALATED',
+      notes: check.cleanNotes || 'Active smoke or burning seen.',
+      timestamp: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
     };
-
-    const updated = [newReport, ...reportsList];
-    setReportsList(updated);
+    const next = [report, ...reports].slice(0, 15);
+    setReports(next);
     try {
-      localStorage.setItem('aeroguard_incident_reports', JSON.stringify(updated.slice(0, 15)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // ignore
+      // storage full or blocked; the report still shows in this session
     }
-
-    setSuccessSubmitted(true);
+    setSaved(true);
     setTimeout(() => {
-      setSuccessSubmitted(false);
+      setSaved(false);
       setNotes('');
       onClose();
-    }, 1000);
+    }, 1200);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-md">
-      <div className="backdrop-blur-2xl bg-white/95 dark:bg-zinc-900/95 border border-black/[0.08] dark:border-white/[0.1] rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-slate-900 dark:text-white text-base">
-                Citizen Incident Reporter
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Log active smog hotspots to municipal mitigation ledger
-              </p>
-            </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="report-title"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-zinc-900 border border-black/[0.08] dark:border-white/[0.1] p-5 shadow-xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="report-title" className="text-base font-bold text-zinc-900 dark:text-zinc-50">Report smoke or burning</h2>
+            <p className="text-sm text-zinc-700 dark:text-zinc-400">Reports are saved on this device only.</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 p-1 rounded-full"
+            aria-label="Close"
+            className={`shrink-0 px-2 py-1 rounded-full text-lg leading-none text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${FOCUS}`}
           >
-            <X className="w-4 h-4" />
+            ×
           </button>
         </div>
 
-        {successSubmitted ? (
-          <div className="py-10 flex flex-col items-center justify-center text-center space-y-2">
-            <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-              <CheckCircle className="w-6 h-6" />
-            </div>
-            <h4 className="text-base font-semibold text-slate-900 dark:text-white">Incident Dispatched</h4>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-xs leading-relaxed">
-              Logged to municipal mitigation ledger with verified timestamp.
-            </p>
-          </div>
+        {saved ? (
+          <p role="status" className="py-10 text-center text-base font-semibold text-emerald-800 dark:text-emerald-400">
+            Report saved. Thank you.
+          </p>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-2">
-                1. Select Emission Type
-              </label>
+          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            <fieldset>
+              <legend className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-2">What do you see?</legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {CATEGORIES.map((cat) => {
-                  const Icon = cat.icon;
-                  const isSelected = selectedCategory === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat.id)}
-                      className={`p-2.5 rounded-2xl border text-left transition-all flex items-center gap-2.5 cursor-pointer ${
-                        isSelected
-                          ? 'bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-100 shadow-2xs'
-                          : 'bg-black/[0.02] dark:bg-white/[0.03] border-black/[0.04] dark:border-white/[0.05] text-slate-700 dark:text-zinc-300'
-                      }`}
-                    >
-                      <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-rose-500' : 'text-slate-400'}`} />
-                      <div className="overflow-hidden">
-                        <span className="text-xs font-semibold block truncate">{cat.label}</span>
-                        <span className="text-[11px] text-slate-500 dark:text-zinc-400 block truncate">{cat.description}</span>
-                      </div>
-                    </button>
-                  );
-                })}
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCategory(c.id)}
+                    aria-pressed={category === c.id}
+                    className={`p-2.5 rounded-xl border text-left ${FOCUS} ${
+                      category === c.id
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-600'
+                        : 'bg-zinc-50 dark:bg-zinc-800 border-transparent hover:bg-zinc-100 dark:hover:bg-zinc-700'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100">{c.label}</span>
+                    <span className="block text-xs text-zinc-700 dark:text-zinc-400">{c.description}</span>
+                  </button>
+                ))}
               </div>
-            </div>
+            </fieldset>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-                2. Landmark or Location
-              </label>
-              <div className="relative">
-                <MapPin className="absolute left-3 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
-                <input
-                  type="text"
-                  value={locationText}
-                  onChange={(e) => setLocationText(e.target.value)}
-                  placeholder="e.g. Near South Extension Flyover"
-                  className="w-full pl-9 pr-3 py-2 bg-black/[0.04] dark:bg-white/[0.06] border border-transparent rounded-xl text-xs text-slate-900 dark:text-zinc-100 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                  3. Incident Details
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setPhotoAttached(!photoAttached)}
-                  className={`text-[11px] px-2.5 py-0.5 rounded-full font-medium transition-colors ${
-                    photoAttached
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                      : 'bg-black/[0.04] text-slate-500 dark:bg-white/[0.06] dark:text-zinc-400'
-                  }`}
-                >
-                  {photoAttached ? '✓ Photo attached' : '+ Attach evidence'}
-                </button>
-              </div>
-              <textarea
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Brief description of active emission..."
-                className="w-full px-3 py-2 bg-black/[0.04] dark:bg-white/[0.06] border border-transparent rounded-xl text-xs text-slate-900 dark:text-zinc-100 placeholder-slate-400 focus:outline-none resize-none"
+              <label htmlFor="report-place" className="block text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-1">Where?</label>
+              <input
+                id="report-place"
+                type="text"
+                value={locationText}
+                onChange={(e) => setLocationText(e.target.value)}
+                placeholder="Landmark or street"
+                className={INPUT}
               />
             </div>
 
-            {errorMessage && (
-              <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 shrink-0" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
+            <div>
+              <label htmlFor="report-notes" className="block text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-1">Details (optional)</label>
+              <textarea
+                id="report-notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="What is burning, and for how long?"
+                className={`${INPUT} resize-none`}
+              />
+            </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+            {error && <p role="alert" className="text-sm text-red-800 dark:text-red-300">{error}</p>}
+
+            <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 text-xs text-slate-500 hover:text-slate-700 dark:text-zinc-400 transition-colors"
+                className={`px-4 py-2 rounded-full text-sm font-semibold text-zinc-800 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 ${FOCUS}`}
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-medium text-xs rounded-full transition-colors flex items-center gap-1.5 shadow-xs"
+                className={`px-4 py-2 rounded-full text-sm font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 ${FOCUS}`}
               >
-                <Send className="w-3.5 h-3.5" />
-                <span>Submit Report</span>
+                Send report
               </button>
             </div>
           </form>
         )}
 
-        {reportsList.length > 0 && (
+        {reports.length > 0 && (
           <div className="mt-5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <h4 className="text-xs font-semibold text-slate-400 dark:text-zinc-500 mb-2">
-              Recent Feed ({reportsList.length})
-            </h4>
-            <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
-              {reportsList.map((rep) => (
-                <div
-                  key={rep.id}
-                  className="p-2 bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.05] rounded-xl flex items-center justify-between text-xs"
-                >
-                  <div className="truncate pr-2">
-                    <span className="font-medium text-slate-800 dark:text-zinc-200 block truncate">{rep.categoryLabel}</span>
-                    <span className="text-[11px] text-slate-400 block truncate">
-                      {rep.location} · {rep.timestamp}
-                    </span>
-                  </div>
-                  <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full font-mono bg-black/[0.04] dark:bg-white/[0.06] text-slate-600 dark:text-zinc-300">
-                    {rep.status}
-                  </span>
-                </div>
+            <h3 className="text-xs font-semibold text-emerald-800 dark:text-emerald-400 mb-1">Your recent reports</h3>
+            <ul className="text-sm text-zinc-700 dark:text-zinc-300 space-y-0.5">
+              {reports.slice(0, 3).map((r) => (
+                <li key={r.id} className="truncate">{r.categoryLabel} · {r.location} · {r.timestamp}</li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
       </div>
