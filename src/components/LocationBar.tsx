@@ -1,171 +1,114 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Search, Compass, Loader2 } from 'lucide-react';
+import type { Place } from '../types';
+import { FOCUS } from './ui';
 
-export interface LocationItem {
+interface Suggestion extends Place {
   id: string;
-  name: string;
   country?: string;
-  lat: number;
-  lon: number;
 }
 
-const PRESET_LOCATIONS: LocationItem[] = [
-  { id: 'delhi', name: 'New Delhi', country: 'India', lat: 28.6139, lon: 77.2090 },
-  { id: 'honolulu', name: 'Honolulu', country: 'United States', lat: 21.3069, lon: -157.8583 },
-  { id: 'london', name: 'London', country: 'United Kingdom', lat: 51.5074, lon: -0.1278 },
-  { id: 'saltlakecity', name: 'Salt Lake City', country: 'United States', lat: 40.7608, lon: -111.8910 },
-  { id: 'beijing', name: 'Beijing', country: 'China', lat: 39.9042, lon: 116.4074 },
-];
+const MIN_QUERY = 2;
+const MAX_SUGGESTIONS = 5;
+const SEARCH_DEBOUNCE_MS = 200;
+const GPS_TIMEOUT_MS = 6000;
+const FALLBACK_PLACE: Place = { name: 'New Delhi', lat: 28.6139, lon: 77.209 };
 
 interface LocationBarProps {
   currentLocationName: string;
-  onSelectLocation: (loc: { name: string; lat: number; lon: number }) => void;
+  onSelectLocation: (place: Place) => void;
 }
 
-export const LocationBar: React.FC<LocationBarProps> = ({
-  currentLocationName,
-  onSelectLocation,
-}) => {
+async function resolveByIp(): Promise<Place> {
+  try {
+    const res = await fetch('/api/location/resolve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'ip' }),
+    });
+    const loc = res.ok ? (await res.json())?.location : null;
+    if (loc) return { name: loc.name, lat: loc.lat, lon: loc.lon };
+  } catch {
+    return FALLBACK_PLACE;
+  }
+  return FALLBACK_PLACE;
+}
+
+export const LocationBar: React.FC<LocationBarProps> = ({ currentLocationName, onSelectLocation }) => {
   const [query, setQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<LocationItem[]>([]);
+  const [results, setResults] = useState<Suggestion[]>([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [isLocatingGps, setIsLocatingGps] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const suggestions = query.trim().length < MIN_QUERY ? [] : results;
+
   useEffect(() => {
-    if (!query.trim() || query.length < 2) {
-      setSuggestions([]);
-      return;
-    }
-    const qLower = query.toLowerCase();
-    // Fast instant filter against verified presets
-    const localMatches = PRESET_LOCATIONS.filter(
-      (p) => p.name.toLowerCase().includes(qLower) || (p.country && p.country.toLowerCase().includes(qLower))
-    );
-
-    // Abort the in-flight request when the query changes so a stale response
-    // cannot overwrite suggestions for the newer query.
+    if (query.trim().length < MIN_QUERY) return;
     const controller = new AbortController();
-
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/location/search?q=${encodeURIComponent(query)}`, {
-          signal: controller.signal,
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const items: LocationItem[] = data.results || [];
-          // Deduplicate
-          const seen = new Set<string>();
-          const combined = [...localMatches, ...items].filter((item) => {
-            const k = `${item.lat.toFixed(1)}:${item.lon.toFixed(1)}`;
-            if (seen.has(k)) return false;
-            seen.add(k);
-            return true;
-          });
-          if (controller.signal.aborted) return;
-          setSuggestions(combined.slice(0, 5));
-          return;
-        }
-      } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') return;
-        // Fallback to local
+        const res = await fetch(`/api/location/search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+        if (!res.ok) return;
+        const data = await res.json();
+        const items: Suggestion[] = (data.results ?? []).map((r: Suggestion & { lat: number; lon: number }) => ({ ...r }));
+        setResults(items.slice(0, MAX_SUGGESTIONS));
+      } catch {
+        setResults([]);
       }
-      if (controller.signal.aborted) return;
-      setSuggestions(localMatches);
-    }, 200);
-
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
   }, [query]);
 
-  // Click outside to close
   useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
+    const onMouseDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setIsOpen(false);
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
   }, []);
 
+  const choose = (s: Suggestion) => {
+    onSelectLocation({ name: s.name, lat: s.lat, lon: s.lon });
+    setQuery('');
+    setIsOpen(false);
+    setActiveIndex(-1);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') return setIsOpen(false);
     if (!isOpen || suggestions.length === 0) return;
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setActiveIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : 0));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActiveIndex((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActiveIndex((i) => (i + step + suggestions.length) % suggestions.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      const target = activeIndex >= 0 ? suggestions[activeIndex] : suggestions[0];
-      if (target) {
-        onSelectLocation({ name: target.name, lat: target.lat, lon: target.lon });
-        setQuery('');
-        setIsOpen(false);
-        setActiveIndex(-1);
-      }
-    } else if (e.key === 'Escape') {
-      setIsOpen(false);
+      choose(suggestions[Math.max(activeIndex, 0)]);
     }
   };
 
-  const handleGpsClick = () => {
-    setIsLocatingGps(true);
-    if (!navigator.geolocation) {
-      resolveByIp();
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setIsLocatingGps(false);
-        onSelectLocation({
-          name: 'My GPS Location',
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-        });
-      },
-      () => {
-        resolveByIp();
-      },
-      { timeout: 6000 }
-    );
-  };
-
-  const resolveByIp = async () => {
-    try {
-      const res = await fetch('/api/location/resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'ip' }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.location) {
-          onSelectLocation({
-            name: data.location.name,
-            lat: data.location.lat,
-            lon: data.location.lon,
-          });
-          return;
-        }
-      }
-    } catch {
-      // Fallback to New Delhi default
-    } finally {
-      setIsLocatingGps(false);
-    }
-    onSelectLocation({ name: 'New Delhi', lat: 28.6139, lon: 77.2090 });
+  const useMyLocation = async () => {
+    setIsLocating(true);
+    const place = await new Promise<Place>((resolve) => {
+      if (!navigator.geolocation) return resolve(resolveByIp());
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ name: 'My GPS Location', lat: pos.coords.latitude, lon: pos.coords.longitude }),
+        () => resolve(resolveByIp()),
+        { timeout: GPS_TIMEOUT_MS },
+      );
+    });
+    onSelectLocation(place);
+    setIsLocating(false);
   };
 
   return (
     <div ref={containerRef} className="relative w-full max-w-md mx-auto z-40">
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/85 dark:bg-zinc-900/85 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] shadow-sm transition-all focus-within:ring-2 focus-within:ring-emerald-500">
+      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/85 dark:bg-zinc-900/85 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] shadow-sm focus-within:ring-2 focus-within:ring-emerald-500">
         <Search className="w-4 h-4 text-zinc-600 dark:text-zinc-400 shrink-0 ml-1" />
         <input
           type="text"
@@ -174,11 +117,7 @@ export const LocationBar: React.FC<LocationBarProps> = ({
           aria-expanded={isOpen && suggestions.length > 0}
           aria-autocomplete="list"
           aria-controls="location-suggestions"
-          aria-activedescendant={
-            isOpen && activeIndex >= 0 && activeIndex < suggestions.length
-              ? `location-option-${activeIndex}`
-              : undefined
-          }
+          aria-activedescendant={isOpen && activeIndex >= 0 ? `location-option-${activeIndex}` : undefined}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -192,21 +131,15 @@ export const LocationBar: React.FC<LocationBarProps> = ({
         />
         <button
           type="button"
-          onClick={handleGpsClick}
+          onClick={useMyLocation}
           aria-label="Use my current location"
           title="Use my current location"
-          className="p-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 transition-colors shrink-0"
+          className={`p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 transition-colors shrink-0 ${FOCUS}`}
         >
-          {isLocatingGps ? (
-            <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-          ) : (
-            <Compass className="w-4 h-4" />
-          )}
+          {isLocating ? <Loader2 className="w-4 h-4 animate-spin text-emerald-600" /> : <Compass className="w-4 h-4" />}
         </button>
       </div>
 
-
-      {/* Dropdown Suggestions */}
       {isOpen && suggestions.length > 0 && (
         <div
           id="location-suggestions"
@@ -214,27 +147,20 @@ export const LocationBar: React.FC<LocationBarProps> = ({
           aria-label="City suggestions"
           className="absolute top-full left-0 right-0 mt-2 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-2xl rounded-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-xl overflow-hidden py-1 z-50"
         >
-          {suggestions.map((loc, idx) => (
+          {suggestions.map((s, i) => (
             <button
-              key={loc.id}
-              id={`location-option-${idx}`}
+              key={s.id}
+              id={`location-option-${i}`}
               type="button"
               role="option"
-              aria-selected={idx === activeIndex}
-              onClick={() => {
-                onSelectLocation({ name: loc.name, lat: loc.lat, lon: loc.lon });
-                setQuery('');
-                setIsOpen(false);
-                setActiveIndex(-1);
-              }}
-              className={`w-full text-left px-4 py-2.5 transition-colors flex items-center justify-between text-xs focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-                idx === activeIndex
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                  : 'hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80'
+              aria-selected={i === activeIndex}
+              onClick={() => choose(s)}
+              className={`w-full text-left px-4 py-2.5 flex items-center justify-between text-xs ${FOCUS} ${
+                i === activeIndex ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300' : 'hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80'
               }`}
             >
-              <div className="font-medium text-zinc-800 dark:text-zinc-200">{loc.name}</div>
-              {loc.country && <div className="text-zinc-600 dark:text-zinc-400 text-[11px]">{loc.country}</div>}
+              <span className="font-medium text-zinc-800 dark:text-zinc-200">{s.name}</span>
+              {s.country && <span className="text-zinc-600 dark:text-zinc-400 text-[11px]">{s.country}</span>}
             </button>
           ))}
         </div>

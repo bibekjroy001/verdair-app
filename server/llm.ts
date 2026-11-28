@@ -20,8 +20,8 @@ async function callGemini(system: string, user: string, signal: AbortSignal): Pr
     signal,
   });
   if (!res.ok) throw new Error(`Gemini ${res.status}`);
-  const data = await res.json();
-  return data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 }
 
 async function callClaude(system: string, user: string, signal: AbortSignal): Promise<string> {
@@ -37,8 +37,8 @@ async function callClaude(system: string, user: string, signal: AbortSignal): Pr
     signal,
   });
   if (!res.ok) throw new Error(`Claude ${res.status}`);
-  const data = await res.json();
-  return data?.content?.[0]?.text ?? '';
+  const data = (await res.json()) as { content?: { text?: string }[] };
+  return data.content?.[0]?.text ?? '';
 }
 
 const CALLERS: Record<Provider, typeof callGemini> = { gemini: callGemini, claude: callClaude };

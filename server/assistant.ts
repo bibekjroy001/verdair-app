@@ -16,7 +16,7 @@ interface AssistantInput {
 const looksLikeQuestion = (q: string) => /\?|^\s*(what|how|is|are|can|should|where|who|do|does|why|when|will|any)\b/i.test(q);
 const firstSentence = (s: string) => s.split(/(?<=[.!?\u0964])\s+/)[0] ?? s;
 
-const isLatin = (s: string) => !/[^\u0000-\u024F\u2000-\u206F]/.test(s);
+const isLatin = (s: string) => !/[^\p{Script=Latin}\p{P}\p{N}\p{Z}\p{S}\s]/u.test(s);
 
 /** One entry point for typed and spoken questions: adds season and neighbourhood context, and files voice reports. */
 export async function runAssistant(input: AssistantInput): Promise<AskResult | { error: string }> {

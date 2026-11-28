@@ -1,27 +1,20 @@
 import React from 'react';
-import type { AirQualityMetrics } from '../services/openMeteoService';
+import type { AirReading } from '../utils/airReading';
 import { CARD, CARD_TITLE } from './ui';
 
-interface AqiRadarProps {
-  metrics: AirQualityMetrics;
-}
-
-export const AqiRadar: React.FC<AqiRadarProps> = ({ metrics }) => {
-  const { aqiResult, pm25, pm10, humidity, windSpeed } = metrics;
-  const mainPollutant = aqiResult.dominantPollutant.toUpperCase().replace('PM25', 'PM2.5');
-
+export const AqiRadar: React.FC<{ reading: AirReading }> = ({ reading }) => {
   const rows = [
-    { label: 'Fine dust (PM2.5)', value: `${pm25} µg/m³` },
-    { label: 'Coarse dust (PM10)', value: `${pm10} µg/m³` },
-    { label: 'Humidity', value: `${humidity}%` },
-    { label: 'Wind', value: `${windSpeed} km/h` },
+    { label: 'Fine dust (PM2.5)', value: `${reading.pm25} µg/m³` },
+    { label: 'Coarse dust (PM10)', value: `${reading.pm10} µg/m³` },
+    { label: 'Humidity', value: `${reading.humidity}%` },
+    { label: 'Wind', value: `${reading.windSpeed} km/h` },
   ];
 
   return (
     <section aria-labelledby="numbers-title" className={CARD}>
       <h3 id="numbers-title" className={CARD_TITLE}>Pollution numbers</h3>
       <p className="text-sm text-zinc-700 dark:text-zinc-300">
-        {aqiResult.category.healthAdvisory} Main pollutant: {mainPollutant}.
+        {reading.advisory} Main pollutant: {reading.mainPollutant}.
       </p>
       <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
         {rows.map((r) => (

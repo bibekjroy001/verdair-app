@@ -47,4 +47,3 @@ Keys live only in `.env` (git-ignored) and in Vercel's environment settings.
 - `src/utils/` pure logic: AQI, inversion model, health risks, ask rules, security
 - `server/` API logic (weather, search, ask, voice); `api/` Vercel entry points
 - `public/weather-plant-lab.html` the 3D plant
-- `legacy/` and `deploy-plant/` old prototypes kept for reference, not used by the app

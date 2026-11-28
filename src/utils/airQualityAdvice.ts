@@ -1,7 +1,3 @@
-/**
- * Daily routine advice derived from the CPCB AQI band.
- * Pure: no I/O, no server imports. Shared by the API and the offline preset fallback.
- */
 
 export interface RoutineAdvice {
   headline: string;
@@ -80,7 +76,6 @@ export function getRoutineAdvice({ aqi, isTrap = false, isSolarWindow = false, i
 
 export type AqiTone = 'good' | 'ok' | 'bad' | 'severe';
 
-/** Plain-language label for the CPCB AQI band, for people who have never seen the scale. */
 export function plainAqiLabel(aqi: number): { label: string; tone: AqiTone } {
   if (aqi <= 50) return { label: 'Good', tone: 'good' };
   if (aqi <= 100) return { label: 'Fine', tone: 'good' };

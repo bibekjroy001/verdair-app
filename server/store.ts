@@ -13,7 +13,7 @@ async function pipeline(cmds: Cmd[]): Promise<{ result?: unknown; error?: string
     signal: AbortSignal.timeout(4000),
   });
   if (!res.ok) throw new Error(`store ${res.status}`);
-  return res.json();
+  return (await res.json()) as { result?: unknown; error?: string }[];
 }
 
 const TTL_SECONDS = 25 * 60 * 60;

@@ -33,14 +33,13 @@ function loadReports(): IncidentReport[] {
 
 export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, onClose, currentLocationName, coords, onSubmitted }) => {
   const [category, setCategory] = useState('waste_burning');
-  const [locationText, setLocationText] = useState(currentLocationName);
+  const [typedLocation, setTypedLocation] = useState<string | null>(null);
+  const locationText = typedLocation ?? currentLocationName;
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
   const [reports, setReports] = useState<IncidentReport[]>(loadReports);
-
-  useEffect(() => setLocationText(currentLocationName), [currentLocationName]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -159,7 +158,7 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({ isOpen, 
                 id="report-place"
                 type="text"
                 value={locationText}
-                onChange={(e) => setLocationText(e.target.value)}
+                onChange={(e) => setTypedLocation(e.target.value)}
                 placeholder="Landmark or street"
                 className={INPUT}
               />

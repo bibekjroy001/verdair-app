@@ -1,8 +1,3 @@
-/**
- * CPCB (Central Pollution Control Board, India) AQI Calculation Engine
- * Implements National Air Quality Index (NAQI) piecewise linear formula:
- * I = [ (I_hi - I_lo) / (B_hi - B_lo) ] * (C - B_lo) + I_lo
- */
 
 export interface Breakpoint {
   bLo: number;
@@ -65,9 +60,6 @@ export const US_EPA_PM25_BREAKPOINTS: Breakpoint[] = [
   { bLo: 250.5, bHi: 500.4, iLo: 301, iHi: 500 },
 ];
 
-/**
- * Piecewise linear sub-index calculator
- */
 export function calculateSubIndex(concentration: number, pollutant: 'pm25' | 'pm10' | 'no2' | 'co'): number {
   if (concentration < 0) return 0;
   const table = CPCB_BREAKPOINTS[pollutant];
@@ -90,9 +82,6 @@ export function calculateSubIndex(concentration: number, pollutant: 'pm25' | 'pm
   return Math.round(((bp.iHi - bp.iLo) / (bp.bHi - bp.bLo)) * (clamped - bp.bLo) + bp.iLo);
 }
 
-/**
- * US EPA PM2.5 AQI calculation
- */
 export function calculateUsEpaAqi(pm25: number): number {
   if (pm25 < 0) return 0;
   for (const bp of US_EPA_PM25_BREAKPOINTS) {
@@ -108,9 +97,6 @@ export function calculateUsEpaAqi(pm25: number): number {
   return 0;
 }
 
-/**
- * Categorize CPCB AQI value
- */
 export function getCpcbCategory(aqi: number): AqiCategory {
   if (aqi <= 50) {
     return {
@@ -184,9 +170,6 @@ export interface ComprehensiveAqiResult {
   usEpaAqi: number;
 }
 
-/**
- * Calculates complete CPCB AQI from multiple pollutant concentrations
- */
 export function calculateOverallAqi(pollutants: {
   pm25: number;
   pm10?: number;

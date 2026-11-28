@@ -1,21 +1,9 @@
 import React from 'react';
 import { CARD, CARD_TITLE } from './ui';
+import type { Recommendations } from '../types';
 import { weeklySavingKg } from '../utils/lowEmission';
 
-interface RoutineProps {
-  headline: string;
-  safeWindowLabel: string;
-  trapWindowLabel: string;
-  walkAdvice: string;
-}
-
-interface DetailProps {
-  indoorHacks: { crBoxTargetAch: number; clearanceMinutes: number; dampMopping: string; exhaustTiming: string };
-  impactLedger: { pm25SparedUg: number; cigarettesAvoided: number };
-  winter?: boolean;
-}
-
-export const TodayCard: React.FC<{ routine: RoutineProps }> = ({ routine }) => (
+export const TodayCard: React.FC<{ routine: Recommendations['routine'] }> = ({ routine }) => (
   <section aria-labelledby="today-title" className="w-full max-w-xl mx-auto mt-10 px-4">
     <div className="border-t border-black/[0.08] dark:border-white/[0.1] pt-5">
       <h2 id="today-title" className={CARD_TITLE}>What to do today</h2>
@@ -35,7 +23,7 @@ export const TodayCard: React.FC<{ routine: RoutineProps }> = ({ routine }) => (
   </section>
 );
 
-export const DetailCards: React.FC<DetailProps> = ({ indoorHacks, impactLedger, winter }) => (
+export const DetailCards: React.FC<Pick<Recommendations, 'indoorHacks' | 'impactLedger'> & { winter?: boolean }> = ({ indoorHacks, impactLedger, winter }) => (
   <div className="flex flex-col gap-3">
     <section className={CARD}>
       <h3 className={CARD_TITLE}>Clean the air at home</h3>

@@ -14,7 +14,7 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    environment: 'jsdom',
-    setupFiles: [],
+    environment: 'node',
+    exclude: ['**/node_modules/**', 'legacy/**', 'deploy-plant/**', 'GitHub/**'],
   },
 })

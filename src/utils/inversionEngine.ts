@@ -1,9 +1,4 @@
-/**
- * Atmospheric Inversion & Diurnal Boundary Layer Engine
- * Models nocturnal radiative ground traps, boundary layer mixing height,
- * and identifies optimal convective "Solar Clean-Air Windows".
- */
-
+/** Diurnal boundary-layer model: morning inversion trap 06:00-10:30, solar mixing window 12:45-15:15. */
 export interface HourlyAtmosphericProfile {
   hour: number; // 0-23
   timeLabel: string;
@@ -27,12 +22,6 @@ export interface InversionAnalysis {
   summaryAdvisory: string;
 }
 
-/**
- * Diurnal boundary layer model based on solar heating cycle and ground radiation.
- * In Indo-Gangetic and urban basins:
- * - 06:00 to 10:30 AM: Ground radiation inversion traps surface vehicle/cooking/stubble emissions.
- * - 12:45 to 15:15 PM: Solar heating maximizes thermal convection and boundary layer height (800-1500m).
- */
 export function computeDiurnalBoundaryLayer(baseAqi: number = 220): InversionAnalysis {
   const currentHour = new Date().getHours();
   const timeline: HourlyAtmosphericProfile[] = [];
@@ -57,7 +46,6 @@ export function computeDiurnalBoundaryLayer(baseAqi: number = 220): InversionAna
     } else if (h >= 6 && h <= 10) {
       phase = 'MORNING_TRAP';
       isMorningTrap = true;
-      // Inversion is strongest as sun just rises and traps rush-hour cold air near surface
       mixingHeight = 90 + (h - 6) * 45; // 90m to 270m
       inversionStrength = h === 7 || h === 8 ? 96 : 88;
       stability = 'E'; // Stable
@@ -73,7 +61,6 @@ export function computeDiurnalBoundaryLayer(baseAqi: number = 220): InversionAna
     } else if (h >= 13 && h <= 15) {
       phase = 'AFTERNOON_OPTIMAL';
       isSolarWindow = true;
-      // Peak solar convective venting
       mixingHeight = 1100 + (h === 14 ? 350 : 200); // 1300-1450m
       inversionStrength = 10;
       stability = 'A'; // Highly convective & unstable
@@ -87,7 +74,6 @@ export function computeDiurnalBoundaryLayer(baseAqi: number = 220): InversionAna
       dispersion = 0.5;
       action = 'LIMIT';
     } else {
-      // 19 to 23
       phase = 'NOCTURNAL_COOLING';
       mixingHeight = 160 - (h - 19) * 15;
       inversionStrength = 75 + (h - 19) * 3;

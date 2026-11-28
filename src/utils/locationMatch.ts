@@ -1,8 +1,4 @@
-/**
- * Coordinate matching for the offline preset fallback.
- * Names alone are unreliable: "London, Ontario" is not London, UK.
- * Require both axes to be close so a shared name can never select a distant preset.
- */
+// Both axes must be close: a shared name ("London, Ontario") must never select a distant preset.
 const COORD_TOLERANCE_DEG = 0.3;
 
 export function findPresetMatch<T extends { lat: number; lon: number }>(
