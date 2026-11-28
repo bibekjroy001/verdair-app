@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Search, Compass, Loader2 } from 'lucide-react';
 import type { Place } from '../types';
 import { FOCUS } from './ui';
+import { FALLBACK_PLACE, gpsPlace, ipPlace } from '../utils/locate';
 
 interface Suggestion extends Place {
   id: string;
@@ -11,27 +12,10 @@ interface Suggestion extends Place {
 const MIN_QUERY = 2;
 const MAX_SUGGESTIONS = 5;
 const SEARCH_DEBOUNCE_MS = 200;
-const GPS_TIMEOUT_MS = 6000;
-const FALLBACK_PLACE: Place = { name: 'New Delhi', lat: 28.6139, lon: 77.209 };
 
 interface LocationBarProps {
   currentLocationName: string;
   onSelectLocation: (place: Place) => void;
-}
-
-async function resolveByIp(): Promise<Place> {
-  try {
-    const res = await fetch('/api/location/resolve', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'ip' }),
-    });
-    const loc = res.ok ? (await res.json())?.location : null;
-    if (loc) return { name: loc.name, lat: loc.lat, lon: loc.lon };
-  } catch {
-    return FALLBACK_PLACE;
-  }
-  return FALLBACK_PLACE;
 }
 
 export const LocationBar: React.FC<LocationBarProps> = ({ currentLocationName, onSelectLocation }) => {
@@ -94,14 +78,7 @@ export const LocationBar: React.FC<LocationBarProps> = ({ currentLocationName, o
 
   const useMyLocation = async () => {
     setIsLocating(true);
-    const place = await new Promise<Place>((resolve) => {
-      if (!navigator.geolocation) return resolve(resolveByIp());
-      navigator.geolocation.getCurrentPosition(
-        (pos) => resolve({ name: 'My GPS Location', lat: pos.coords.latitude, lon: pos.coords.longitude }),
-        () => resolve(resolveByIp()),
-        { timeout: GPS_TIMEOUT_MS },
-      );
-    });
+    const place = (await gpsPlace()) ?? (await ipPlace()) ?? FALLBACK_PLACE;
     onSelectLocation(place);
     setIsLocating(false);
   };

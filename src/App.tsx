@@ -14,10 +14,11 @@ import { mixingForecast } from './utils/forecastBars';
 import { buildHeatDay, isExtremeHeat } from './utils/heat';
 import { buildSchedule } from './utils/mixingWindows';
 import { offlinePayload } from './utils/offlineFallback';
+import { gpsPlace, ipPlace, FALLBACK_PLACE } from './utils/locate';
+import { canReplace, type PlaceSource } from './utils/placePriority';
 import { REGIME } from './utils/plantRegime';
 import { seasonInfo } from './utils/season';
 
-const FALLBACK_PLACE: Place = { name: 'New Delhi', lat: 28.6139, lon: 77.209 };
 const PLANT_READY_TIMEOUT_MS = 8000;
 const DEFAULT_BACKDROP = '#fcfcfd';
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -27,6 +28,7 @@ interface Live {
   payload: LivePayload;
   source: string;
   name: string;
+  placeSource?: Place['source'];
 }
 
 function pickForecast(p: LivePayload, aqi: number) {
@@ -85,12 +87,17 @@ export default function App() {
       .catch(() => setNearby(null));
   }, []);
 
-  useEffect(() => {
-    fetch('/api/location/resolve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setPlace(d?.location?.lat != null ? { name: d.location.name, lat: d.location.lat, lon: d.location.lon } : FALLBACK_PLACE))
-      .catch(() => setPlace(FALLBACK_PLACE));
+  const sourceRef = useRef<PlaceSource | null>(null);
+  const applyPlace = useCallback((next: Place, source: PlaceSource) => {
+    if (!canReplace(sourceRef.current, source)) return;
+    sourceRef.current = source;
+    setPlace(next);
   }, [setPlace]);
+
+  useEffect(() => {
+    ipPlace().then((p) => applyPlace(p ?? { ...FALLBACK_PLACE, source: 'ip' }, 'ip'));
+    gpsPlace().then((p) => p && applyPlace(p, 'gps'));
+  }, [applyPlace]);
 
   useEffect(() => {
     if (!place) return;
@@ -99,7 +106,7 @@ export default function App() {
     fetchLive(place).then((server) => {
       if (cancelled) return;
       const payload = server ?? offlinePayload(place);
-      setLive(payload ? { payload, source: server?.insightSource ?? 'rules', name: place.name } : null);
+      setLive(payload ? { payload, source: server?.insightSource ?? 'rules', name: place.name, placeSource: place.source } : null);
       setLoadFailed(!payload);
       setIsLoading(false);
     });
@@ -145,7 +152,7 @@ export default function App() {
       <header className="sticky top-0 z-30 pt-3 pb-2 px-4 backdrop-blur-md bg-white/40 dark:bg-zinc-900/70 border-b border-black/[0.04] dark:border-white/[0.04]">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <div className="font-bold text-sm tracking-tight text-zinc-900 dark:text-white shrink-0">Verdair</div>
-          <LocationBar currentLocationName={place?.name ?? 'Finding your location\u2026'} onSelectLocation={setPlace} />
+          <LocationBar currentLocationName={place?.name ?? 'Finding your location\u2026'} onSelectLocation={(p) => applyPlace(p, 'user')} />
         </div>
       </header>
 
@@ -173,6 +180,7 @@ export default function App() {
               observedAt={live.payload.atmosphere.observedAt}
               isLoading={isLoading}
               locationName={live.name}
+              locationNote={live.placeSource === 'gps' ? 'your GPS location' : live.placeSource === 'ip' ? 'approximate, from your network' : undefined}
               condition={live.payload.atmosphere.condition}
               feelsLike={live.payload.atmosphere.feelsLike}
               headline={extremeHeat ? { label: 'Extreme heat', tone: 'bad' } : undefined}

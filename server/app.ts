@@ -96,6 +96,7 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     }
 
     if (pathname === '/api/location/resolve' && post) {
+      if (await tooManyRequests('search', clientIp(req))) return sendJson(res, 429, { error: 'Too many requests. Please try again in a minute.' });
       const body = await readBody(req, res);
       if (!body) return;
       return sendJson(res, 200, { location: await resolvePlace(body, clientIp(req)) });
