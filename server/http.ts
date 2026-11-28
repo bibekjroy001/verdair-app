@@ -6,8 +6,9 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
-export function sendJson(res: ServerResponse, status: number, data: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json', ...CORS });
+export function sendJson(res: ServerResponse, status: number, data: unknown, cacheSeconds = 0): void {
+  const cache = cacheSeconds > 0 && status === 200 ? { 'Cache-Control': `public, s-maxage=${cacheSeconds}, stale-while-revalidate=${cacheSeconds * 2}` } : {};
+  res.writeHead(status, { 'Content-Type': 'application/json', ...CORS, ...cache });
   res.end(JSON.stringify(data));
 }
 

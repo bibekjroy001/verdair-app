@@ -16,7 +16,7 @@ async function gemini(model: string, body: unknown, timeoutMs: number): Promise<
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!res.ok) throw new Error(`Gemini ${model} ${res.status}`);
+  if (!res.ok) throw new Error(`Gemini ${model} ${res.status}: ${(await res.text()).slice(0, 160)}`);
   return (await res.json()) as GeminiResponse;
 }
 
@@ -51,7 +51,25 @@ export async function transcribe(audioBase64: string, mimeType: string): Promise
   }
 }
 
-function pcmToWav(pcm: Buffer, sampleRate = 24000): Buffer {
+const SOURCE_RATE = 24000;
+const OUTPUT_RATE = 16000;
+
+/** Speech needs far less than 24 kHz, so resample to 16 kHz to cut the download by a third. */
+function downsample(pcm: Buffer): Buffer {
+  const input = new Int16Array(Uint8Array.from(pcm.subarray(0, pcm.length - (pcm.length % 2))).buffer);
+  const length = Math.floor((input.length * OUTPUT_RATE) / SOURCE_RATE);
+  const out = Buffer.alloc(length * 2);
+  for (let i = 0; i < length; i++) {
+    const pos = (i * SOURCE_RATE) / OUTPUT_RATE;
+    const a = Math.floor(pos);
+    const frac = pos - a;
+    const sample = input[a] * (1 - frac) + (input[a + 1] ?? input[a]) * frac;
+    out.writeInt16LE(Math.round(sample), i * 2);
+  }
+  return out;
+}
+
+function pcmToWav(pcm: Buffer, sampleRate = OUTPUT_RATE): Buffer {
   const header = Buffer.alloc(44);
   header.write('RIFF', 0);
   header.writeUInt32LE(36 + pcm.length, 4);
@@ -81,7 +99,7 @@ export async function synthesize(text: string): Promise<string | null> {
     try {
       const data = await gemini(model, body, 15000);
       const b64 = data.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-      if (b64) return pcmToWav(Buffer.from(b64, 'base64')).toString('base64');
+      if (b64) return pcmToWav(downsample(Buffer.from(b64, 'base64'))).toString('base64');
     } catch (err) {
       console.warn(`[speech] tts ${model} failed:`, err instanceof Error ? err.message : err);
     }

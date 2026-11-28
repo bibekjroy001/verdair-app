@@ -253,6 +253,14 @@ There are 53 unit tests covering the AQI maths, advice bands, the plant-scene ru
 
 The site runs on Vercel and is deployed from the command line (`vercel deploy --prod`). Environment variables are set with `vercel env add`. For shared reports, add the Upstash Redis integration from the Vercel dashboard. The Vercel project is deliberately not connected to this public repository.
 
+## Low-bandwidth behaviour
+
+- The whole page is about 0.3 MB compressed (app 87 KB, plant 24 KB, Three.js 204 KB), and the weather data is about 1 KB.
+- The page appears as soon as the data arrives. The 3D plant fades in when it has loaded, so a slow connection never shows a blank screen.
+- Voice questions upload about 16 kbit/s of audio. On a slow connection or in data-saver mode (3G or slower, under 1.5 Mbit/s, or saveData), the server skips generated speech, returns only the text (under 1 KB), and the browser reads it aloud with its built-in voice. In a test this cut a voice answer from about 12 s and 490 to 690 KB of download to about 6 s and no audio download.
+- On faster connections the generated voice is sent at 16 kHz to keep it small.
+- Weather and search responses are cached at the edge for 60 seconds and one hour.
+
 ## Known limitations
 
 - Air quality comes from Open-Meteo's modelled data, not ground sensors, so values can differ from local monitoring stations. If Open-Meteo returns partial data, defaults are used.
@@ -262,7 +270,3 @@ The site runs on Vercel and is deployed from the command line (`vercel deploy --
 - The plant needs WebGL and loads Three.js from a CDN.
 - Voice needs a browser with microphone recording support and takes roughly ten seconds per answer.
 - Hindi, Bengali, Assamese and Nepali answers are supported by prompt but have had limited testing.
-
-## Roadmap
-
-A camera mode that lets the plant see fog, haze and smoke and compare it with the live data is planned. See [docs/CAMERA_PLAN.md](docs/CAMERA_PLAN.md).

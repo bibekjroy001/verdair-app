@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FOCUS } from './ui';
+import { isSlowConnection } from '../utils/connection';
 import { useLifestyle } from '../utils/useLifestyle';
 import { blobToBase64, recordSpeech, type Recording } from '../utils/recordSpeech';
 
@@ -60,7 +61,7 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
       const res = await fetch('/api/voice', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: await blobToBase64(rec.blob), mime: rec.mime, lifestyle, ...location }),
+        body: JSON.stringify({ audio: await blobToBase64(rec.blob), mime: rec.mime, lifestyle, lowData: isSlowConnection(), ...location }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'I could not answer that.');
