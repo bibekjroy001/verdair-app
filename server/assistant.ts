@@ -13,6 +13,9 @@ interface AssistantInput {
   ip: string;
 }
 
+const looksLikeQuestion = (q: string) => /\?|^\s*(what|how|is|are|can|should|where|who|do|does|why|when|will|any)\b/i.test(q);
+const firstSentence = (s: string) => s.split(/(?<=[.!?\u0964])\s+/)[0] ?? s;
+
 const isLatin = (s: string) => !/[^\u0000-\u024F\u2000-\u206F]/.test(s);
 
 /** One entry point for typed and spoken questions: adds season and neighbourhood context, and files voice reports. */
@@ -23,12 +26,15 @@ export async function runAssistant(input: AssistantInput): Promise<AskResult | {
     season: seasonInfo(lat, lon, new Date().getUTCMonth()).note,
     community: await nearbySummary(lat, lon),
   });
-  if ('error' in result || !result.report) return result;
+  if ('error' in result) return result;
+  if (result.report && looksLikeQuestion(input.question)) return { ...result, report: undefined };
+  if (!result.report) return result;
 
   const saved = await submitReport(result.report, lat, lon, input.ip);
   if (!saved.ok) return { ...result, answer: saved.error, report: undefined };
-  if (!isLatin(result.answer)) return result;
+  const thanks = { ...result, answer: firstSentence(result.answer) };
+  if (!isLatin(result.answer)) return thanks;
   const others = (await nearbySummary(lat, lon)).total - 1;
   const tail = others > 0 ? `${others} ${others === 1 ? 'neighbour has' : 'neighbours have'} also reported something nearby today.` : 'You are the first to report here today.';
-  return { ...result, answer: `${result.answer} ${tail}` };
+  return { ...thanks, answer: `${thanks.answer} ${tail}` };
 }

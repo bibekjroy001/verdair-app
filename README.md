@@ -10,6 +10,9 @@ Live: https://aeroguard-ai-theta.vercel.app
 - **Plain-language status**: one word (Good ... Hazardous), one sentence, and "what to do today" with best and worst times outside.
 - **Voice**: tap the plant, ask a question out loud, hear the answer. Recording, speech-to-text, the answer and text-to-speech all run on the server (`/api/voice`).
 - **Health risk questions**: "What disease spreads at this temperature here?" combines live weather with a rule-based risk list and a Claude answer. It describes risks from conditions, not outbreak reports, and never diagnoses.
+- **Neighbourhood**: anonymous smoke reports (form or voice) are shared within 6 km for 24 hours, 3 per person per hour, and clearly marked unverified.
+- **Winter smog**: season-aware advice and a forecast warning; warm-up advice never involves burning anything.
+- **Remembers your day**: say your commute and cooking once and later answers use it (stored only in your browser).
 - **Details panel**: pollution numbers, home tips, hourly forecast and a local smoke-report form.
 
 ## How the AI is kept honest
@@ -35,6 +38,7 @@ npm run verify         # type-check + tests
 | `ANTHROPIC_API_KEY` | Answers and the plant's sentence |
 | `GEMINI_API_KEY` | Voice: speech to text and text to speech |
 | `LLM_PRIMARY` | `claude` (default order if unset: Gemini first) |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Upstash Redis for shared neighbourhood reports (added by the Vercel integration). Without it, reports live in server memory only |
 
 Keys live only in `.env` (git-ignored) and in Vercel's environment settings.
 
