@@ -5,7 +5,11 @@ const STT_MODELS = [process.env.GEMINI_STT_MODEL, 'gemini-flash-lite-latest', 'g
 
 export const speechConfigured = (): boolean => Boolean(process.env.GEMINI_API_KEY);
 
-async function gemini(model: string, body: unknown, timeoutMs: number) {
+interface GeminiResponse {
+  candidates?: { content?: { parts?: { text?: string; inlineData?: { data?: string } }[] } }[];
+}
+
+async function gemini(model: string, body: unknown, timeoutMs: number): Promise<GeminiResponse> {
   const res = await fetch(`${BASE}/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY! },
@@ -13,7 +17,7 @@ async function gemini(model: string, body: unknown, timeoutMs: number) {
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`Gemini ${model} ${res.status}`);
-  return res.json();
+  return (await res.json()) as GeminiResponse;
 }
 
 /** Speech to text, any language. Returns '' when there is no clear speech. */
@@ -28,7 +32,7 @@ export async function transcribe(audioBase64: string, mimeType: string): Promise
     }],
     generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: 'application/json' },
   };
-  let data: any;
+  let data: GeminiResponse | undefined;
   let lastError: unknown;
   for (const model of STT_MODELS) {
     try {
@@ -38,7 +42,7 @@ export async function transcribe(audioBase64: string, mimeType: string): Promise
       lastError = err;
     }
   }
-  if (!data) throw lastError;  const raw: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  if (!data) throw lastError;  const raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
   try {
     const text = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? '{}').text;
     return typeof text === 'string' ? text.trim() : '';
@@ -76,7 +80,7 @@ export async function synthesize(text: string): Promise<string | null> {
   for (const model of TTS_MODELS) {
     try {
       const data = await gemini(model, body, 15000);
-      const b64: string | undefined = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      const b64 = data.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
       if (b64) return pcmToWav(Buffer.from(b64, 'base64')).toString('base64');
     } catch (err) {
       console.warn(`[speech] tts ${model} failed:`, err instanceof Error ? err.message : err);

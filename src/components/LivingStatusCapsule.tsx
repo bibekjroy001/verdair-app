@@ -1,20 +1,6 @@
 import React from 'react';
+import type { PlantStatePayload } from '../types';
 import { plainAqiLabel, type AqiTone } from '../utils/airQualityAdvice';
-
-export interface PlantStatePayload {
-  droop: number;
-  turgor: number;
-  sootOpacity: number;
-  wetness: number;
-  frost: number;
-  leafColor: string;
-  windSpeed: number;
-  regimeName: string;
-  regimeIndex?: number;
-  sentence: string;
-  actionPill: string;
-  moodColor?: string;
-}
 
 interface LivingStatusCapsuleProps {
   plantState: PlantStatePayload;

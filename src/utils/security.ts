@@ -1,8 +1,3 @@
-/**
- * Security, Prompt Injection Guard, and Input Sanitizer
- * Safeguards AI interactions and user reporting against malicious prompt engineering,
- * system prompt extraction, delimiter hijacking, and XSS payloads.
- */
 
 export interface SecurityScanResult {
   isSafe: boolean;
@@ -11,7 +6,6 @@ export interface SecurityScanResult {
   detectedPatterns: string[];
 }
 
-// Common prompt injection, jailbreak, and extraction patterns
 const INJECTION_PATTERNS = [
   { pattern: /ignore\s+(all\s+)?(previous|prior|above)\s+instructions/i, name: 'instruction_override' },
   { pattern: /disregard\s+(the\s+)?(above|previous|system)/i, name: 'instruction_disregard' },
@@ -30,9 +24,6 @@ const INJECTION_PATTERNS = [
   { pattern: /onerror\s*=/i, name: 'xss_event' },
 ];
 
-/**
- * Scans and sanitizes user input before passing to AI service or local storage.
- */
 export function sanitizeAndGuardPrompt(input: string, maxLength: number = 800): SecurityScanResult {
   if (!input || typeof input !== 'string') {
     return {
@@ -43,10 +34,8 @@ export function sanitizeAndGuardPrompt(input: string, maxLength: number = 800): 
     };
   }
 
-  // 1. Truncate excess length to avoid DOS / token-exhaustion
   const truncated = input.slice(0, maxLength);
 
-  // 2. Pattern detection
   const detected: string[] = [];
   for (const { pattern, name } of INJECTION_PATTERNS) {
     if (pattern.test(truncated)) {
@@ -54,7 +43,6 @@ export function sanitizeAndGuardPrompt(input: string, maxLength: number = 800): 
     }
   }
 
-  // 3. HTML Entity escaping for XSS prevention
   let sanitized = truncated
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -74,7 +62,6 @@ export function sanitizeAndGuardPrompt(input: string, maxLength: number = 800): 
   } else if (detected.length === 1) {
     threatLevel = 'SUSPICIOUS';
     isSafe = true;
-    // Neutralize directive words slightly
     sanitized = sanitized.replace(/(ignore|system|jailbreak)/gi, '[$1]');
   }
 
@@ -86,9 +73,6 @@ export function sanitizeAndGuardPrompt(input: string, maxLength: number = 800): 
   };
 }
 
-/**
- * Validates citizen incident report payloads
- */
 export function validateIncidentReport(data: {
   category: string;
   notes: string;

@@ -121,11 +121,12 @@ export async function answerQuestion(
   const ai = await generateJson(
     SYSTEM,
     [
-      ...(/indoor|inside|flat|apartment|house|home|room|purifier|kitchen/i.test(scan.sanitizedText) ? ['TOPIC: INDOOR AIR. Use ONLY INDOOR_HACKS.'] : []),
+      ...(/indoor|inside|flat|apartment|house|home|room|purifier|kitchen/i.test(scan.sanitizedText) ? ['TOPIC: INDOOR AIR. Reply with exactly 2 items from INDOOR_HACKS fitted to their situation. Any technique not listed there (showers, bowls of water, humidifiers, fans) is wrong.'] : []),
       `FACTS: ${JSON.stringify(facts)}`,
       `SEASON: ${ctx.season}`,
       `COMMUNITY: ${summaryForPrompt(ctx.community)}`,
       `PROFILE: ${lifestyle || 'unknown'}`,
+      `INDOOR_HACKS: ${JSON.stringify(INDOOR_HACKS)}`,
       `TRANSPORT_G_CO2_PER_KM: ${JSON.stringify(transport)}`,
       `RISKS: ${JSON.stringify(risks)}`,
       `PERSON: ${PROFILE_TEXT[profile]}`,
