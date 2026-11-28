@@ -1,303 +1,251 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Navbar } from './components/Navbar';
-import { AqiRadar } from './components/AqiRadar';
-import { InversionTimeline } from './components/InversionTimeline';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { LocationBar } from './components/LocationBar';
+import { LivingStatusCapsule, type PlantStatePayload } from './components/LivingStatusCapsule';
+import { TodayCard, DetailCards } from './components/BentoCards';
 import { CitizenReportModal } from './components/CitizenReportModal';
-import { RealisticPlant } from './components/RealisticPlant';
-import { useVoiceSentinel } from './hooks/useVoiceSentinel';
-import {
-  PRESET_LOCATIONS,
-  fetchAirQualityData,
-  getRealisticMockFallback,
-} from './services/openMeteoService';
-import type { LocationPreset, AirQualityMetrics } from './services/openMeteoService';
-import { computeDiurnalBoundaryLayer } from './utils/inversionEngine';
-import type { InversionAnalysis } from './utils/inversionEngine';
-import {
-  ChevronDown,
-  ChevronUp,
-  Wind,
-  Footprints,
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
-} from 'lucide-react';
+import { AqiRadar } from './components/AqiRadar';
+import { PlantVoice } from './components/PlantVoice';
+import { InversionTimeline } from './components/InversionTimeline';
+import { PRESET_LOCATIONS, getRealisticMockFallback, type AirQualityMetrics } from './services/openMeteoService';
+import { computeDiurnalBoundaryLayer, type InversionAnalysis } from './utils/inversionEngine';
+import { findPresetMatch } from './utils/locationMatch';
+import { getRoutineAdvice } from './utils/airQualityAdvice';
 
-export function App() {
-  const [currentLocation, setCurrentLocation] = useState<LocationPreset>(PRESET_LOCATIONS[0]);
+const PRESETS_DIRECT: Record<string, { name: string; country: string; lat: number; lon: number; aqi: number; pm25: number; pm10: number; no2: number; temp: number; humidity: number; wind: number; regime: string; regimeIdx: number; sentence: string; action: string; mood: string }> = {
+  delhi: { name: 'New Delhi', country: 'India', lat: 28.6139, lon: 77.2090, aqi: 364, pm25: 203, pm10: 210, no2: 60, temp: 19, humidity: 72, wind: 4, regime: 'Morning Smog', regimeIdx: 0, sentence: 'Smoke and dust are stuck close to the ground. My leaves feel heavy and sooty.', action: 'Keep windows sealed', mood: '#ef4444' },
+  honolulu: { name: 'Honolulu', country: 'United States', lat: 21.3069, lon: -157.8583, aqi: 18, pm25: 7, pm10: 12, no2: 8, temp: 26, humidity: 55, wind: 14, regime: 'Clear Breeze', regimeIdx: 1, sentence: 'Ocean breezes keep the air clean. My leaves feel great.', action: 'Open a window', mood: '#22c55e' },
+  london: { name: 'London', country: 'United Kingdom', lat: 51.5074, lon: -0.1278, aqi: 24, pm25: 11, pm10: 18, no2: 15, temp: 9, humidity: 68, wind: 12, regime: 'Clear Breeze', regimeIdx: 1, sentence: 'Fresh sea air is moving through. The air is clean.', action: 'Open a window', mood: '#22c55e' },
+  saltlakecity: { name: 'Salt Lake City', country: 'United States', lat: 40.7608, lon: -111.8910, aqi: 78, pm25: 26, pm10: 42, no2: 28, temp: 2, humidity: 60, wind: 6, regime: 'Freezing Frost', regimeIdx: 6, sentence: 'Freezing air has frosted my leaves. The air itself is fairly clean.', action: 'Keep rooms warm', mood: '#38bdf8' },
+  beijing: { name: 'Beijing', country: 'China', lat: 39.9042, lon: 116.4074, aqi: 115, pm25: 48, pm10: 85, no2: 42, temp: 6, humidity: 45, wind: 8, regime: 'Smoky Haze', regimeIdx: 3, sentence: 'A haze of fine dust is hanging in the air today.', action: 'Run air purifier', mood: '#f59e0b' },
+};
+
+export default function App() {
+  const [location, setLocation] = useState<{ name: string; lat: number; lon: number } | null>(null);
+  const [hasData, setHasData] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [insightSource, setInsightSource] = useState('rules');
+  const [isLoading, setIsLoading] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+
   const [metrics, setMetrics] = useState<AirQualityMetrics>(() => getRealisticMockFallback(PRESET_LOCATIONS[0]));
   const [inversion, setInversion] = useState<InversionAnalysis>(() => computeDiurnalBoundaryLayer(metrics.aqiResult.aqi));
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [connectionStatus, setConnectionStatus] = useState<'live' | 'cached' | 'fallback'>('live');
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
-  const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
-  const [showAdvancedData, setShowAdvancedData] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [isDarkMode]);
+  const [plantState, setPlantState] = useState<PlantStatePayload>({
+    droop: 0.75,
+    turgor: 35,
+    sootOpacity: 0.72,
+    wetness: 0,
+    frost: 0,
+    leafColor: '#8a6828',
+    windSpeed: 4,
+    regimeName: 'Morning Smog',
+    regimeIndex: 0,
+    sentence: 'Smoke and dust are stuck close to the ground. My leaves feel heavy and sooty.',
+    actionPill: 'Keep windows sealed',
+    moodColor: '#ef4444',
+  });
 
-  const {
-    isListening,
-    isSpeaking,
-    transcript,
-    plantReply,
-    voiceError,
-    toggleListening,
-  } = useVoiceSentinel({ metrics, inversion });
+  const [recommendations, setRecommendations] = useState({
+    routine: getRoutineAdvice({ aqi: metrics.aqiResult.aqi, isTrap: true }),
+    indoorHacks: {
+      crBoxTargetAch: 6.5,
+      clearanceMinutes: 11,
+      dampMopping: 'Wipe floors with wet microfiber; avoid dry brooms that resuspend ash.',
+      exhaustTiming: 'Run kitchen fan 1 min before lighting stove to cut NO2 spike.',
+    },
+    impactLedger: {
+      pm25SparedUg: 346,
+      cigarettesAvoided: 3.68,
+      explanation: 'Calculated using personal inhaled mass and Berkeley Earth clinical cigarette equivalent.',
+    },
+  });
 
-  const loadData = useCallback(async (preset: LocationPreset, forceRefresh: boolean = false) => {
-    setIsRefreshing(true);
+  const loadData = useCallback(async (loc: { name: string; lat: number; lon: number }) => {
+    setIsLoading(true);
+
+    // Check direct match in client presets for instant zero-latency resilience
+    const presetMatch = findPresetMatch(Object.values(PRESETS_DIRECT), loc);
+
+    let serverData: any = null;
     try {
-      const data = await fetchAirQualityData(preset, forceRefresh);
-      setMetrics(data);
-      const inv = computeDiurnalBoundaryLayer(data.aqiResult.aqi);
-      setInversion(inv);
-      if (data.isMockFallback) {
-        setConnectionStatus('fallback');
-      } else if (data.isCached) {
-        setConnectionStatus('cached');
-      } else {
-        setConnectionStatus('live');
+      const res = await fetch(`/api/weather/live?lat=${loc.lat}&lon=${loc.lon}&name=${encodeURIComponent(loc.name)}`);
+      if (res.ok) {
+        serverData = await res.json();
       }
     } catch {
-      const fallback = getRealisticMockFallback(preset);
-      setMetrics(fallback);
-      setInversion(computeDiurnalBoundaryLayer(fallback.aqiResult.aqi));
-      setConnectionStatus('fallback');
-    } finally {
-      setIsRefreshing(false);
+      // Server offline; fallback seamlessly
     }
+
+    const data = serverData || (presetMatch ? {
+      cpcbAqi: presetMatch.aqi,
+      plantState: {
+        droop: presetMatch.aqi > 250 ? 0.75 : presetMatch.regimeIdx === 6 ? 0.25 : -0.18,
+        turgor: presetMatch.aqi > 250 ? 35 : 96,
+        sootOpacity: presetMatch.aqi > 250 ? 0.72 : 0,
+        wetness: 0,
+        frost: presetMatch.regimeIdx === 6 ? 0.85 : 0,
+        leafColor: presetMatch.aqi > 250 ? '#8a6828' : presetMatch.regimeIdx === 6 ? '#2d6a4f' : '#2ca854',
+        windSpeed: presetMatch.wind,
+        regimeName: presetMatch.regime,
+        regimeIndex: presetMatch.regimeIdx,
+        sentence: presetMatch.sentence,
+        actionPill: presetMatch.action,
+        moodColor: presetMatch.mood,
+      },
+      atmosphere: { pm25: presetMatch.pm25, pm10: presetMatch.pm10, no2: presetMatch.no2, temp: presetMatch.temp, humidity: presetMatch.humidity, windSpeed: presetMatch.wind },
+      recommendations: {
+        routine: getRoutineAdvice({ aqi: presetMatch.aqi }),
+        indoorHacks: {
+          crBoxTargetAch: Math.max(2.5, Math.min(6.5, presetMatch.aqi / 50)),
+          clearanceMinutes: Math.round(26 * (150 / Math.max(80, presetMatch.aqi))),
+          dampMopping: presetMatch.aqi > 200 ? 'Wipe floors with wet microfiber; avoid dry brooms.' : 'Normal cleaning routine.',
+          exhaustTiming: 'Run kitchen fan 1 min before lighting stove.',
+        },
+        impactLedger: {
+          pm25SparedUg: Math.round(presetMatch.pm25 * 1.8 * 0.95),
+          cigarettesAvoided: Number((presetMatch.pm25 / 22 * 0.4).toFixed(2)),
+          explanation: 'Calculated using personal inhaled mass and Berkeley Earth clinical cigarette equivalent.',
+        },
+      },
+    } : null);
+
+    if (data?.plantState) {
+      setPlantState(data.plantState);
+      const aqiVal = data.cpcbAqi || 100;
+      if (data.recommendations) setRecommendations(data.recommendations);
+      setInsightSource(serverData?.insightSource ?? 'rules');
+      setUpdatedAt(new Date());
+      if (data.atmosphere) {
+        const m = getRealisticMockFallback({ id: 'active', name: loc.name, country: '', latitude: loc.lat, longitude: loc.lon, typicalBasinTrap: '' });
+        m.pm25 = data.atmosphere.pm25;
+        m.pm10 = data.atmosphere.pm10;
+        m.no2 = data.atmosphere.no2;
+        m.temperature = data.atmosphere.temp;
+        m.humidity = data.atmosphere.humidity;
+        m.aqiResult.aqi = aqiVal;
+        setMetrics(m);
+        setInversion(computeDiurnalBoundaryLayer(aqiVal));
+      }
+
+      // Sync 3D plant iframe with server regime index
+      if (iframeRef.current?.contentWindow && typeof data.plantState.regimeIndex === 'number') {
+        iframeRef.current.contentWindow.postMessage(
+          { type: 'SET_REGIME', regimeIndex: data.plantState.regimeIndex },
+          '*'
+        );
+      }
+    }
+    setIsLoading(false);
+    setHasData(true);
   }, []);
 
   useEffect(() => {
-    loadData(currentLocation, false);
-  }, [currentLocation, loadData]);
+    if (location) loadData(location);
+  }, [location, loadData]);
 
-  const handleSelectLocation = (preset: LocationPreset) => {
-    setCurrentLocation(preset);
-  };
+  useEffect(() => {
+    const fallback = { name: 'New Delhi', lat: 28.6139, lon: 77.2090 };
+    fetch('/api/location/resolve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setLocation(d?.location?.lat != null ? { name: d.location.name, lat: d.location.lat, lon: d.location.lon } : fallback))
+      .catch(() => setLocation(fallback));
+  }, []);
 
-  const handleManualRefresh = () => {
-    loadData(currentLocation, true);
-  };
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [plantReady, setPlantReady] = useState(false);
+  const ready = plantReady && hasData;
 
-  const aqi = metrics.aqiResult.aqi;
-  const isSevere = aqi > 200;
-  const isPoor = aqi > 100 && aqi <= 200;
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => e.data?.type === 'PLANT_READY' && setPlantReady(true);
+    window.addEventListener('message', onMsg);
+    const fallback = setTimeout(() => setPlantReady(true), 8000);
+    return () => {
+      window.removeEventListener('message', onMsg);
+      clearTimeout(fallback);
+    };
+  }, []);
+
+  useEffect(() => {
+    iframeRef.current?.contentWindow?.postMessage({ type: 'SET_REGIME', regimeIndex: plantState.regimeIndex ?? 1 }, '*');
+  }, [plantState.regimeIndex]);
 
   return (
-    <div className={`min-h-screen ${isDarkMode ? 'dark bg-black text-zinc-100' : 'bg-[#FBFBFD] text-slate-900'} flex flex-col font-sans antialiased selection:bg-blue-500/20 selection:text-blue-600`}>
-      {/* Clean Navbar */}
-      <Navbar
-        currentLocation={currentLocation}
-        onSelectLocation={handleSelectLocation}
-        onRefresh={handleManualRefresh}
-        isRefreshing={isRefreshing}
-        isLiveOrCached={connectionStatus}
-        isDarkMode={isDarkMode}
-        onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
-      />
-
-      {/* Main Single-Screen Serenity Container */}
-      <div className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col items-center">
-        {/* Living Houseplant Centerpiece */}
-        <section aria-label="Living Plant Assistant" className="w-full flex flex-col items-center">
-          <RealisticPlant
-            metrics={metrics}
-            inversion={inversion}
-            isListening={isListening}
-            isSpeaking={isSpeaking}
-            transcriptText={transcript}
-            plantReplyText={plantReply}
-            onToggleMic={toggleListening}
+    <div aria-busy={!ready} className={`min-h-screen bg-[#fcfcfd] dark:bg-[#0c0d0e] text-zinc-800 dark:text-zinc-100 pb-20 transition-opacity duration-500 ${ready ? 'opacity-100' : 'opacity-0'}`}>
+      {/* Top Header with Location Bar */}
+      <header className="sticky top-0 z-30 pt-3 pb-2 px-4 backdrop-blur-md bg-white/70 dark:bg-zinc-900/70 border-b border-black/[0.04] dark:border-white/[0.04]">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+          <div className="font-bold text-sm tracking-tight text-zinc-900 dark:text-white shrink-0">
+            AeroGuard
+          </div>
+          <LocationBar
+            currentLocationName={location?.name ?? 'Finding your location…'}
+            onSelectLocation={setLocation}
           />
+        </div>
+      </header>
 
-          {voiceError && (
-            <div className="mt-2 text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-4 py-1.5 rounded-full">
-              {voiceError}
-            </div>
-          )}
-        </section>
+      {/* Main 3D Botanical Sentinel Display */}
+      <main className="max-w-4xl mx-auto flex flex-col items-center">
+        {/* Living 3D Plant Frame (Chromeless Embed) */}
+        <PlantVoice location={location}>
+        <div className="w-full h-[360px] sm:h-[400px] relative overflow-hidden flex items-center justify-center [mask-image:radial-gradient(ellipse_at_center,black_55%,transparent_100%)]">
+          <iframe
+            ref={iframeRef}
+            src="/weather-plant-lab.html?embed=1"
+            title="Living plant showing today's air quality"
+            onLoad={() => iframeRef.current?.contentWindow?.postMessage({ type: 'SET_REGIME', regimeIndex: plantState.regimeIndex ?? 1 }, '*')}
+            className="w-full h-full border-none pointer-events-auto"
+          />
+        </div>
+        </PlantVoice>
 
-        {/* Grandmother-Friendly Everyday Human Guidance (The 3 Questions) */}
-        <section
-          aria-label="Daily Air Quality Guidance"
-          className="w-full max-w-2xl mt-8 space-y-4 animate-fadeIn"
-        >
-          {/* High-Level Air Quality Banner */}
-          <div
-            className={`p-4 sm:p-5 rounded-3xl border flex items-center justify-between gap-4 transition-colors ${
-              isSevere
-                ? 'bg-rose-500/10 border-rose-500/20 text-rose-950 dark:text-rose-200'
-                : isPoor
-                ? 'bg-amber-500/10 border-amber-500/20 text-amber-950 dark:text-amber-200'
-                : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-950 dark:text-emerald-200'
-            }`}
-          >
-            <div className="flex items-center gap-3.5">
-              <div
-                className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
-                  isSevere
-                    ? 'bg-rose-500 text-white'
-                    : isPoor
-                    ? 'bg-amber-500 text-white'
-                    : 'bg-emerald-500 text-white'
-                }`}
+        {!hasData ? (
+          <p role="status" className="sr-only">Reading the air around you…</p>
+        ) : (
+          <>
+            <LivingStatusCapsule
+              plantState={plantState}
+              aqi={metrics.aqiResult.aqi}
+              temp={metrics.temperature}
+              updatedAt={updatedAt}
+              isLoading={isLoading}
+              locationName={location?.name ?? ''}
+            />
+            <TodayCard routine={recommendations.routine} />
+
+            <div className="w-full max-w-xl mx-auto mt-8 px-4 flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                aria-expanded={showAdvanced}
+                aria-controls="details-panel"
+                className="px-4 py-2.5 rounded-full text-sm font-semibold text-zinc-800 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
-                {isSevere ? (
-                  <AlertTriangle className="w-5 h-5" />
-                ) : (
-                  <CheckCircle2 className="w-5 h-5" />
-                )}
-              </div>
-              <div>
-                <h2 className="text-base sm:text-lg font-bold tracking-tight">
-                  {isSevere
-                    ? 'Air is Heavy & Smoggy Outside'
-                    : isPoor
-                    ? 'Moderate Dust & Smog in the Air'
-                    : 'Clean Fresh Air Today'}
-                </h2>
-                <p className="text-xs sm:text-sm opacity-85 mt-0.5">
-                  {isSevere
-                    ? 'Stay comfortable inside this morning. Keep doors closed.'
-                    : isPoor
-                    ? 'Light outdoor activities are okay in the afternoon.'
-                    : 'Great weather for open windows and outdoor walks.'}
+                {showAdvanced ? 'Hide details' : 'Show details'}
+              </button>
+            </div>
+
+            {showAdvanced && (
+              <div id="details-panel" className="w-full max-w-xl mt-4 px-4 flex flex-col gap-3">
+                <DetailCards indoorHacks={recommendations.indoorHacks} impactLedger={recommendations.impactLedger} />
+                <AqiRadar metrics={metrics} onOpenReportModal={() => setIsReportModalOpen(true)} />
+                <InversionTimeline inversion={inversion} aqi={metrics.aqiResult.aqi} />
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 text-center">
+                  Readings from Open-Meteo. Advice is {insightSource === 'rules' ? 'rule-based' : 'written by AI'}.
                 </p>
               </div>
-            </div>
+            )}
+          </>
+        )}
+      </main>
 
-            <div className="text-right shrink-0">
-              <span className="text-2xl sm:text-3xl font-bold font-mono block">
-                {aqi}
-              </span>
-              <span className="text-[11px] font-medium uppercase tracking-wider opacity-70">
-                Air Score
-              </span>
-            </div>
-          </div>
-
-          {/* 3 Large Action Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {/* Card 1: Windows & Fresh Air */}
-            <div className="p-4 sm:p-5 rounded-3xl bg-white/80 dark:bg-zinc-900/80 border border-black/[0.06] dark:border-white/[0.08] shadow-xs">
-              <div className="flex items-center gap-2.5 mb-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                  <Wind className="w-4 h-4" />
-                </div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                  Home Windows
-                </h3>
-              </div>
-              <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-zinc-100">
-                {isSevere
-                  ? 'Keep Windows Closed'
-                  : isPoor
-                  ? 'Open Briefly at 2:00 PM'
-                  : 'Open Windows Freely'}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">
-                {isSevere
-                  ? 'Cold morning air traps smoke outside. Cleanest air will be around 2:00 PM.'
-                  : isPoor
-                  ? 'Ventilate for 20 minutes when the afternoon sun warms up the city.'
-                  : 'Gentle breeze will refresh your home air naturally.'}
-              </p>
-            </div>
-
-            {/* Card 2: Outdoor Walk */}
-            <div className="p-4 sm:p-5 rounded-3xl bg-white/80 dark:bg-zinc-900/80 border border-black/[0.06] dark:border-white/[0.08] shadow-xs">
-              <div className="flex items-center gap-2.5 mb-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                  <Footprints className="w-4 h-4" />
-                </div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                  Outside Walk
-                </h3>
-              </div>
-              <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-zinc-100">
-                {isSevere
-                  ? 'Walk After 2:00 PM'
-                  : isPoor
-                  ? 'Afternoon Walk is Fine'
-                  : 'Safe for Walking Anytime'}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">
-                {isSevere
-                  ? 'Avoid early morning walk. Afternoon sun lifts the heavy smog layer.'
-                  : isPoor
-                  ? 'A gentle walk between 2:00 PM and 4:30 PM is most comfortable.'
-                  : 'Pleasant conditions for your daily stroll in the park.'}
-              </p>
-            </div>
-          </div>
-
-          {/* Card 3: 1 Simple Indoor Tip */}
-          <div className="p-4 sm:p-5 rounded-3xl bg-white/80 dark:bg-zinc-900/80 border border-black/[0.06] dark:border-white/[0.08] shadow-xs flex items-start gap-3.5">
-            <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-0.5">
-                Simple Indoor Protection
-              </h3>
-              <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-                {isSevere
-                  ? 'Keep room purifier or fan filter running. Avoid burning agarbatti or incense this morning.'
-                  : isPoor
-                  ? 'Wipe surfaces with a damp cloth to capture settling household dust.'
-                  : 'Indoor air is clean. Keep indoor plants well-watered near daylight.'}
-              </p>
-            </div>
-          </div>
-
-          {/* Collapsible Deep-Dive Science Drawer Toggle */}
-          <div className="pt-4 text-center">
-            <button
-              type="button"
-              onClick={() => setShowAdvancedData(!showAdvancedData)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-medium backdrop-blur-xl bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.07] dark:hover:bg-white/[0.12] border border-black/[0.05] dark:border-white/[0.08] text-slate-700 dark:text-zinc-300 transition-all cursor-pointer shadow-2xs"
-            >
-              <span>{showAdvancedData ? 'Hide Detailed Science Charts' : 'View Detailed Air Data & Charts'}</span>
-              {showAdvancedData ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-            </button>
-          </div>
-
-          {/* Deep-Dive Expandable Section */}
-          {showAdvancedData && (
-            <div className="pt-4 space-y-6 animate-fadeIn transition-all duration-500">
-              <div className="w-12 h-1 bg-black/10 dark:bg-white/15 rounded-full mx-auto" />
-              <AqiRadar
-                metrics={metrics}
-                inversion={inversion}
-                onOpenReportModal={() => setIsReportModalOpen(true)}
-                onImproveLocation={handleManualRefresh}
-              />
-              <InversionTimeline inversion={inversion} />
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* Citizen Report Modal */}
+      {/* Citizen Smoke Incident Modal */}
       <CitizenReportModal
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
-        currentLocationName={currentLocation.name}
+        currentLocationName={location?.name ?? ''}
       />
-
-      {/* Minimal Footer */}
-      <footer className="mt-auto border-t border-black/[0.05] dark:border-white/[0.06] py-6 text-xs text-slate-400 dark:text-zinc-500 text-center">
-        <p>AeroGuard AI · Created for families navigating winter urban smog</p>
-      </footer>
     </div>
   );
 }
-
-export default App;

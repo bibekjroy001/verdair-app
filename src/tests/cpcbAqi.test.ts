@@ -63,4 +63,22 @@ describe('CPCB National Air Quality Index (NAQI) Calculation', () => {
     expect(calculateSubIndex(-10, 'pm25')).toBe(0);
     expect(calculateUsEpaAqi(-5)).toBe(0);
   });
+
+  it('maps concentrations that fall in CPCB breakpoint gaps', () => {
+    const readings = [30.05, 30.1, 31, 120.05];
+    const values = readings.map((c) => calculateSubIndex(c, 'pm25'));
+
+    expect(values.every((v) => v > 0)).toBe(true);
+    for (let i = 1; i < values.length; i++) {
+      expect(values[i]).toBeGreaterThanOrEqual(values[i - 1]);
+    }
+  });
+
+  it('extrapolates above the top breakpoint', () => {
+    const atTop = calculateSubIndex(380, 'pm25');
+    const above = calculateSubIndex(600, 'pm25');
+
+    expect(above).toBeGreaterThan(atTop);
+    expect(above).toBeLessThanOrEqual(800);
+  });
 });
