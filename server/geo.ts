@@ -1,3 +1,6 @@
+import { isIP } from 'node:net';
+import { validCoords } from './validate.ts';
+
 export interface Place {
   id: string;
   name: string;
@@ -41,6 +44,7 @@ const PRESETS: Record<string, Omit<Place, 'id'>> = {
 export const DEFAULT_PLACE: Place = { id: 'delhi', ...PRESETS.delhi };
 
 const MAX_RESULTS = 6;
+const MAX_QUERY = 80;
 const OSM_AGENT = 'Verdair/1.0 (air quality app)';
 
 const isMajorPlace = (r: GeoResult) => !!r.population || /^(PPLC|PPLA\d?|ADM\d)$/.test(r.feature_code ?? '');
@@ -78,7 +82,7 @@ const fetchJson = <T>(url: string, headers?: Record<string, string>): Promise<T 
 
 /** Presets first, then major places, then OpenStreetMap (covers states and regions), then minor places. */
 export async function searchPlaces(rawQuery: string): Promise<Place[]> {
-  const q = rawQuery.trim().toLowerCase();
+  const q = rawQuery.trim().toLowerCase().slice(0, MAX_QUERY);
   if (q.length < 2) return [];
 
   const presets = Object.entries(PRESETS)
@@ -125,11 +129,12 @@ async function reverseName(lat: number, lon: number): Promise<string> {
 
 /** GPS coordinates when given, otherwise the caller's IP location, otherwise New Delhi. */
 export async function resolvePlace(payload: Record<string, unknown>, ip: string): Promise<Place> {
-  if (payload.mode === 'gps' && Number.isFinite(Number(payload.latitude)) && Number.isFinite(Number(payload.longitude))) {
-    const lat = Number(payload.latitude);
-    const lon = Number(payload.longitude);
+  const lat = Number(payload.latitude);
+  const lon = Number(payload.longitude);
+  if (payload.mode === 'gps' && validCoords(lat, lon)) {
     return { id: 'gps', name: await reverseName(lat, lon), country: '', lat, lon, timezone: 'auto' };
   }
+  if (!isIP(ip)) return DEFAULT_PLACE;
   const ipData = await fetchJson<IpInfo>(`https://ipwho.is/${ip}`);
   if (!ipData?.success) return DEFAULT_PLACE;
   return {
