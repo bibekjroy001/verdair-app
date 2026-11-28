@@ -960,8 +960,8 @@ shadowPlane.position.y = 0.001;
 shadowPlane.receiveShadow = true;
 scene.add(shadowPlane);
 
-// Soft drifting cloud puffs around the plant; their strength follows the weather scene (strongest in Heavy Fog).
-const FOG_CLOUD_LEVEL = { 'heavy-fog': 0.5, 'smoky-haze': 0.06, 'morning-smog': 0.08, 'fresh-rain': 0.08, 'freezing-frost': 0.05 };
+// Soft drifting cloud puffs around the plant. They appear only in the Heavy Fog scene, which the app selects only when there is real fog.
+const FOG_CLOUD_LEVEL = { 'heavy-fog': 0.5 };
 const fogCloudTexture = (() => {
   const size = 256;
   const cv = document.createElement('canvas');
