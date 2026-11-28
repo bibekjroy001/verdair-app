@@ -1,4 +1,4 @@
-# AeroGuard AI — Radical Simplification & Redesign Roadmap
+# Verdair — Radical Simplification & Redesign Roadmap
 ## The "82-Year-Old Grandmother" Operating Standard
 
 > **Core Guiding Principle**: If an 82-year-old grandmother dealing with winter cough and severe city smog cannot understand the screen in **three seconds** without touching a single technical setting or decoding charts, the design has failed.
@@ -55,7 +55,7 @@
 ### Phase 1: Total Visual De-Cluttering & Simplification
 - **Purge Developer Noise**:
   - Remove the `AI Engine` key button, `Live Telemetry` radio badge, and technical metrics from the top bar.
-  - Simplify navbar to: App Name (`AeroGuard`), current location pill, and a simple search.
+  - Simplify navbar to: App Name (`Verdair`), current location pill, and a simple search.
 - **Eliminate Fragmented Tabs**:
   - Remove the 6-segmented navigation bar (`Overview`, `Inversion`, `Scheduler`, `Indoor`, `Impact`, `CoPilot`).
   - Merge the entire experience into a single calm, high-contrast, uncluttered screen.

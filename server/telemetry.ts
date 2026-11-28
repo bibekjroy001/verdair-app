@@ -188,7 +188,7 @@ export async function fetchTelemetry(lat: number, lon: number): Promise<Telemetr
 export async function buildAskFacts(name: unknown, lat: number, lon: number) {
   const t = await fetchTelemetry(lat, lon);
   return {
-    place: String(name ?? 'this place').slice(0, 80),
+    place: String(name ?? 'this place').replace(/[^\p{L}\p{N} ,.'()-]/gu, '').slice(0, 80) || 'this place',
     aqi: t.cpcbAqi,
     pm25: t.atmosphere.pm25,
     pm10: t.atmosphere.pm10,

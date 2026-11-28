@@ -97,8 +97,10 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     }
 
     if (pathname === '/api/weather/live') {
+      if (await isBlockedBot(req)) return sendJson(res, 403, NOT_HUMAN);
       const lat = Number(query.lat ?? DEFAULT_PLACE.lat);
       const lon = Number(query.lon ?? DEFAULT_PLACE.lon);
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return sendJson(res, 400, { error: 'Invalid coordinates.' });
       const name = String(query.name || 'Active Airshed');
       return sendJson(res, 200, { location: { name, lat, lon }, ...(await fetchTelemetry(lat, lon)) });
     }

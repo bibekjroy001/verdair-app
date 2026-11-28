@@ -129,7 +129,7 @@ Technical dashboards filled with raw microgram curves, Fourier inversion profile
 
 ## 5. Technical Stack & Implementation Evaluation
 
-| Framework / Engine | Performance & Bundle | Fidelity & Interactivity | Verification Status in AeroGuard |
+| Framework / Engine | Performance & Bundle | Fidelity & Interactivity | Verification Status in Verdair |
 | :--- | :--- | :--- | :--- |
 | **Three.js (WebGL PBR)** | ~600 KB minified | Photorealistic lighting, ACESFilmic tone mapping, waxy cuticle specular reflections, 3D leaf curvature, zero particle glitches. | **Implemented & Active** (`src/components/plant/usePlantScene.ts`). |
 | **High-Fidelity SVG Art** | ~4 KB vector markup | Crisp on 4K Retina displays, instant zero-latency paint, guaranteed fallback in headless environments without WebGL float precision. | **Implemented & Active** (`src/components/RealisticPlant.tsx`). |

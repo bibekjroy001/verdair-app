@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "api": "node --env-file=.env server/index.ts",
     "build": "tsc -b && vite build",
     "verify": "tsc -b && vitest run",
     "test": "vitest run",
