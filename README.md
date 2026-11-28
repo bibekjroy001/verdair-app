@@ -36,7 +36,7 @@ Verdair was built for **PromptWars Challenge 06, Urban Air Quality Assistant**: 
 ## What it does
 
 - **Any city in the world.** Search by name (Open-Meteo geocoding plus OpenStreetMap Nominatim, so states and regions such as "Punjab" resolve too), use GPS, or fall back to your IP location, then to New Delhi.
-- **A plant that reacts to the air.** A procedural 3D plant (Three.js) switches between weather regimes such as Morning Smog, Smoky Haze, Clear Breeze, Fresh Rain and Freezing Frost.
+- **A plant that reacts to the air.** A procedural 3D plant (Three.js) switches between weather regimes such as Morning Smog, Smoky Haze, Clear Breeze, Fresh Rain and Freezing Frost. The whole page background takes on the regime's colour, so the area under the plant always matches the scene above it.
 - **Plain-language status.** One word (Good ... Hazardous), one sentence from the plant, the AQI and temperature, then "What to do today" with the best and worst times outside.
 - **Talk to the plant.** Tap it, allow the microphone, and ask a question. Recording, speech-to-text, the answer and text-to-speech all run on the server. The answer is spoken; nothing is typed.
 - **Health risk questions.** "What disease spreads at this temperature here?" combines today's weather with a rule-based risk list and an AI answer. It describes risks from conditions, not outbreak reports, and never diagnoses.
@@ -125,6 +125,7 @@ server/
   app.ts              Router and handlers
   http.ts             JSON helpers, CORS, body parsing, client IP
   botGuard.ts         Vercel BotID check (fails closed)
+  limits.ts           Per-IP and daily rate limits (Redis, fail open)
   geo.ts              Place search and location resolve
   telemetry.ts        Open-Meteo fetch, AQI, plant regime, recommendations, cache
   insight.ts, llm.ts  Provider fallback for AI text (Claude, Gemini)
@@ -153,7 +154,7 @@ docs/screenshots/               README images
 1. `App` posts to `/api/location/resolve`. The server returns the caller's IP location, or New Delhi.
 2. For the chosen place the app fetches `/api/weather/live` and `/api/community/nearby` in parallel.
 3. The server fetches Open-Meteo, computes the AQI, picks the plant regime, builds the recommendations and asks the AI for the plant's sentence and advice (rule-based text if no AI answers). It caches the result for 15 minutes.
-4. The page stays invisible until the plant iframe reports `PLANT_READY` and the data has arrived (8 second cap), then fades in. The app tells the plant which regime to show with `postMessage({type: 'SET_REGIME', regimeIndex})`.
+4. The page stays invisible until the plant iframe reports `PLANT_READY` and the data has arrived (8 second cap), then fades in. The app tells the plant which regime to show with `postMessage({type: 'SET_REGIME', regimeIndex})`, and the plant answers with `{type: 'REGIME_BG', bg}` so the page background follows the scene colour. Messages are accepted only from the plant iframe.
 5. If the API is unreachable, five built-in cities (Delhi, Honolulu, London, Salt Lake City, Beijing) still render from stored values.
 
 **Voice question**
@@ -178,9 +179,9 @@ All responses are JSON. CORS allows any origin. Protected routes return `403` if
 |---|---|---|
 | `GET /api/location/search?q=` | Up to 6 places | Presets, major places, OpenStreetMap, minor places; de-duplicated |
 | `POST /api/location/resolve` | GPS point or IP location | Falls back to New Delhi |
-| `GET /api/weather/live?lat&lon&name` | Telemetry, plant state, recommendations | BotID; coordinates validated; 15 minute cache |
-| `POST /api/ask` | Typed question to the assistant | BotID; 8 requests per minute per IP. Not used by the UI, which is voice only |
-| `POST /api/voice` | Audio in, spoken answer out | BotID; same limit; `503` if no Gemini key |
+| `GET /api/weather/live?lat&lon&name` | Telemetry, plant state, recommendations | BotID; 120 per minute per IP; coordinates validated; 15 minute cache |
+| `POST /api/ask` | Typed question to the assistant | BotID; 60 per minute per IP and a shared 5,000 per day cap. Not used by the UI, which is voice only |
+| `POST /api/voice` | Audio in, spoken answer out | BotID; same limits; `503` if no Gemini key |
 | `GET /api/community/nearby?lat&lon` | Reports within 6 km, last 24 hours | |
 | `POST /api/community/report` | File a report | BotID; 3 per hour per person |
 
@@ -200,7 +201,7 @@ Response bodies and status codes are in `server/app.ts`.
 ## Security and privacy
 
 - **Bot defence:** Vercel BotID protects the weather, voice, ask and report routes. A plain script request is refused; a real browser passes without a puzzle. This is automated detection, not a visible CAPTCHA.
-- **Rate limits:** 8 questions per minute per IP (in memory per instance) and 3 reports per hour per IP (shared through Redis).
+- **Rate limits:** deliberately generous so reviewers and testers on a shared network are not blocked: 60 questions per minute per IP, 120 weather and 120 search requests per minute per IP, and a shared cap of 5,000 questions per day for the whole demo. Reports are limited to 3 per hour per person. Counters live in Redis (hashed IPs, one-minute windows) and fail open, so a limiter outage never blocks real visitors.
 - **Secrets:** API keys exist only as Vercel environment variables and in a git-ignored local `.env`. They are never in the repository, and the deployment is not linked to the public GitHub repository.
 - **Privacy:** no accounts. Reports store only a category, a random id, a timestamp and coordinates rounded to about 1 km, and the IP is kept only as a one-way hash for the rate limit. Lifestyle notes stay in the browser.
 - **Input handling:** user text is length-limited, scanned and HTML-escaped; the UI renders text through React, which escapes output.

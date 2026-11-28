@@ -2096,6 +2096,7 @@ function updateUI(r) {
   document.getElementById('d-window').textContent = r.details.outsideWindow;
 
   document.getElementById('studio-backdrop').style.background = r.scene.vignette;
+  if (window.parent !== window) window.parent.postMessage({ type: 'REGIME_BG', bg: r.scene.bg }, '*');
 }
 
 function selectRegime(idx) {

@@ -15,6 +15,8 @@ import { seasonInfo } from './utils/season';
 
 const FALLBACK_PLACE: Place = { name: 'New Delhi', lat: 28.6139, lon: 77.209 };
 const PLANT_READY_TIMEOUT_MS = 8000;
+const DEFAULT_BACKDROP = '#fcfcfd';
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const CURRENT_MONTH = new Date().getMonth();
 
 interface Live {
@@ -40,6 +42,7 @@ export default function App() {
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [nearby, setNearby] = useState<Nearby | null>(null);
   const [plantReady, setPlantReady] = useState(false);
+  const [backdrop, setBackdrop] = useState(DEFAULT_BACKDROP);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const ready = plantReady && live !== null;
@@ -83,7 +86,11 @@ export default function App() {
   }, [place, loadNearby]);
 
   useEffect(() => {
-    const onMessage = (e: MessageEvent) => e.data?.type === 'PLANT_READY' && setPlantReady(true);
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== iframeRef.current?.contentWindow) return;
+      if (e.data?.type === 'PLANT_READY') setPlantReady(true);
+      if (e.data?.type === 'REGIME_BG' && HEX_COLOR.test(e.data.bg)) setBackdrop(e.data.bg);
+    };
     window.addEventListener('message', onMessage);
     const fallback = setTimeout(() => setPlantReady(true), PLANT_READY_TIMEOUT_MS);
     return () => {
@@ -91,6 +98,10 @@ export default function App() {
       clearTimeout(fallback);
     };
   }, []);
+
+  useEffect(() => {
+    document.body.style.backgroundColor = backdrop;
+  }, [backdrop]);
 
   const syncPlant = useCallback(() => {
     iframeRef.current?.contentWindow?.postMessage({ type: 'SET_REGIME', regimeIndex }, '*');
@@ -104,9 +115,10 @@ export default function App() {
   return (
     <div
       aria-busy={!ready}
-      className={`min-h-screen bg-[#fcfcfd] dark:bg-[#0c0d0e] text-zinc-800 dark:text-zinc-100 pb-20 transition-opacity duration-500 ${ready ? 'opacity-100' : 'opacity-0'}`}
+      style={{ backgroundColor: backdrop }}
+      className={`min-h-screen text-zinc-800 dark:text-zinc-100 pb-20 transition-[opacity,background-color] duration-700 ${ready ? 'opacity-100' : 'opacity-0'}`}
     >
-      <header className="sticky top-0 z-30 pt-3 pb-2 px-4 backdrop-blur-md bg-white/70 dark:bg-zinc-900/70 border-b border-black/[0.04] dark:border-white/[0.04]">
+      <header className="sticky top-0 z-30 pt-3 pb-2 px-4 backdrop-blur-md bg-white/40 dark:bg-zinc-900/70 border-b border-black/[0.04] dark:border-white/[0.04]">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <div className="font-bold text-sm tracking-tight text-zinc-900 dark:text-white shrink-0">Verdair</div>
           <LocationBar currentLocationName={place?.name ?? 'Finding your location\u2026'} onSelectLocation={setPlace} />

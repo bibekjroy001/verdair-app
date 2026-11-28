@@ -41,7 +41,7 @@ export async function readCells(keys: string[], since: number): Promise<string[]
 /** Counts a hit and reports whether the caller is now over the limit. */
 export async function overLimit(key: string, limit: number, windowSec: number): Promise<boolean> {
   if (isPersistent()) {
-    const out = await pipeline([['INCR', key], ['EXPIRE', key, windowSec]]);
+    const out = await pipeline([['INCR', key], ['EXPIRE', key, windowSec, 'NX']]);
     return Number(out[0]?.result ?? 0) > limit;
   }
   const now = Date.now();
