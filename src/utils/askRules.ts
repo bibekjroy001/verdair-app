@@ -20,9 +20,9 @@ export function ruleVerdict(aqi: number, profile: Profile): Verdict {
 
 const PROFILE_HINTS: [Profile, RegExp][] = [
   ['asthma', /asthma|lung|breath|copd|\u0926\u092e\u093e|\u0938\u093e\u0902\u0938/i],
-  ['child', /child|kid|baby|infant|son\b|daughter|toddler|\u092c\u091a\u094d\u091a|\u0936\u093f\u0936\u0941/i],
+  ['child', /child|\bkids?\b|baby|infant|\bsons?\b|daughter|toddler|\u092c\u091a\u094d\u091a|\u0936\u093f\u0936\u0941/i],
   ['elderly', /elder|grand|senior|old (man|woman|age)|\u092c\u0941\u091c\u093c\u0941\u0930\u094d\u0917|\u0926\u093e\u0926|\u0928\u093e\u0928/i],
-  ['athlete', /\brun|jog|exercis|cycl|gym|workout|sprint|marathon|\u0926\u094c\u0921\u093c|\u0915\u0938\u0930\u0924/i],
+  ['athlete', /\brun|jog|exercis|\bcycl|gym|workout|sprint|marathon|\u0926\u094c\u0921\u093c|\u0915\u0938\u0930\u0924/i],
 ];
 
 /** The spoken question is the only profile signal, so pick the most protective group it mentions. */

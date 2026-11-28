@@ -18,6 +18,41 @@ const HINT: Record<Phase, string> = {
   speaking: 'Tap to stop',
 };
 
+const ANSWER_ERROR = 'I could not answer that.';
+
+function playAnswer(text: string, wavBase64: string | null, audioRef: React.MutableRefObject<HTMLAudioElement | null>, done: () => void) {
+  if (wavBase64) {
+    const audio = new Audio(`data:audio/wav;base64,${wavBase64}`);
+    audioRef.current = audio;
+    audio.onended = done;
+    audio.onerror = done;
+    audio.play().catch(done);
+    return;
+  }
+  if (!window.speechSynthesis) return done();
+  const u = new SpeechSynthesisUtterance(text);
+  u.onend = done;
+  u.onerror = done;
+  window.speechSynthesis.speak(u);
+}
+
+interface VoiceReply {
+  answer: string;
+  audio: string | null;
+  remember?: string;
+}
+
+async function postVoice(rec: { blob: Blob; mime: string }, lifestyle: string, location: NonNullable<Props['location']>): Promise<VoiceReply> {
+  const res = await fetch('/api/voice', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ audio: await blobToBase64(rec.blob), mime: rec.mime, lifestyle, lowData: isSlowConnection(), ...location }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || ANSWER_ERROR);
+  return data;
+}
+
 export const PlantVoice: React.FC<Props> = ({ location, children }) => {
   const [phase, setPhase] = useState<Phase>('idle');
   const [msg, setMsg] = useState({ key: '', notice: '', answer: '' });
@@ -41,39 +76,20 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
   }, [placeKey, stopSpeaking]);
 
   const speak = useCallback((text: string, wavBase64: string | null) => {
-    const done = () => setPhase('idle');
     setPhase('speaking');
-    if (wavBase64) {
-      const audio = new Audio(`data:audio/wav;base64,${wavBase64}`);
-      audioRef.current = audio;
-      audio.onended = done;
-      audio.onerror = done;
-      audio.play().catch(done);
-      return;
-    }
-    if (!window.speechSynthesis) return done();
-    const u = new SpeechSynthesisUtterance(text);
-    u.onend = done;
-    u.onerror = done;
-    window.speechSynthesis.speak(u);
+    playAnswer(text, wavBase64, audioRef, () => setPhase('idle'));
   }, []);
 
   const send = useCallback(async (rec: { blob: Blob; mime: string }) => {
     if (!location) return setPhase('idle');
     setPhase('thinking');
     try {
-      const res = await fetch('/api/voice', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: await blobToBase64(rec.blob), mime: rec.mime, lifestyle, lowData: isSlowConnection(), ...location }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || 'I could not answer that.');
+      const data = await postVoice(rec, lifestyle, location);
       setAnswer(data.answer);
-      if (typeof data.remember === 'string' && data.remember) setLifestyle(data.remember);
+      if (data.remember) setLifestyle(data.remember);
       speak(data.answer, data.audio);
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'I could not answer that.');
+      setNotice(e instanceof Error ? e.message : ANSWER_ERROR);
       setPhase('idle');
     }
   }, [location, speak, lifestyle, setLifestyle, setAnswer, setNotice]);
@@ -118,7 +134,7 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
           className={`absolute inset-0 w-full h-full cursor-pointer rounded-3xl ${FOCUS}`}
         >
           {active && phase !== 'thinking' && (
-            <span aria-hidden="true" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 rounded-full border-2 border-emerald-600/60 animate-ping" />
+            <span aria-hidden="true" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 rounded-full border-2 border-emerald-600/60 motion-safe:animate-ping" />
           )}
         </button>
         <p aria-live="polite" className="pointer-events-none absolute bottom-3 inset-x-0 text-center text-sm font-medium text-zinc-600 dark:text-zinc-400">{current.notice || HINT[phase]}</p>
@@ -130,7 +146,6 @@ export const PlantVoice: React.FC<Props> = ({ location, children }) => {
           <button type="button" onClick={() => setLifestyle('')} className={`underline underline-offset-2 rounded ${FOCUS}`}>Forget</button>
         </p>
       )}
-
     </div>
   );
 };

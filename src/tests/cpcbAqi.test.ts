@@ -74,6 +74,22 @@ describe('CPCB National Air Quality Index (NAQI) Calculation', () => {
     }
   });
 
+  it('never reports a US AQI of 0 for a real PM2.5 reading that falls between EPA breakpoints', () => {
+    for (const gap of [12.05, 35.45, 55.45, 150.45, 250.45]) {
+      expect(calculateUsEpaAqi(gap), `PM2.5 ${gap}`).toBeGreaterThan(0);
+    }
+    expect(calculateUsEpaAqi(12.05)).toBe(50);
+    expect(calculateUsEpaAqi(35.45)).toBe(100);
+  });
+
+  it('keeps US AQI rising with PM2.5, including the boundaries and the extrapolated range', () => {
+    const readings = [0, 12, 12.1, 35.4, 35.5, 55.4, 55.5, 150.4, 150.5, 250.4, 250.5, 500.4, 600, 5000];
+    const values = readings.map(calculateUsEpaAqi);
+    for (let i = 1; i < values.length; i++) expect(values[i]).toBeGreaterThanOrEqual(values[i - 1]);
+    expect(values[0]).toBe(0);
+    expect(values.at(-1)).toBe(999);
+  });
+
   it('extrapolates above the top breakpoint', () => {
     const atTop = calculateSubIndex(380, 'pm25');
     const above = calculateSubIndex(600, 'pm25');

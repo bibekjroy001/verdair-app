@@ -1,5 +1,24 @@
 import { describe, it, expect } from 'vitest';
-import { getRoutineAdvice } from '../utils/airQualityAdvice';
+import { getRoutineAdvice, plainAqiLabel } from '../utils/airQualityAdvice';
+
+describe('plainAqiLabel', () => {
+  it.each([
+    [0, 'Good', 'good'],
+    [50, 'Good', 'good'],
+    [51, 'Fine', 'good'],
+    [100, 'Fine', 'good'],
+    [101, 'Moderate', 'ok'],
+    [200, 'Moderate', 'ok'],
+    [201, 'Unhealthy', 'bad'],
+    [300, 'Unhealthy', 'bad'],
+    [301, 'Very unhealthy', 'severe'],
+    [400, 'Very unhealthy', 'severe'],
+    [401, 'Hazardous', 'severe'],
+    [999, 'Hazardous', 'severe'],
+  ])('labels AQI %i as %s', (aqi, label, tone) => {
+    expect(plainAqiLabel(aqi)).toEqual({ label, tone });
+  });
+});
 
 describe('getRoutineAdvice', () => {
   it('treats AQI 334 as a severe emergency', () => {
@@ -44,6 +63,24 @@ describe('getRoutineAdvice', () => {
     expect(advice.headline).toMatch(/pristine/i);
     expect(advice.safeWindowLabel).toBe('All Day Safe');
     expect(advice.walkAdvice).toMatch(/safe/i);
+  });
+
+  it('describes plain 51-100 air by time of day and by the solar window', () => {
+    expect(getRoutineAdvice({ aqi: 80 })).toMatchObject({ headline: 'Satisfactory Air', safeWindowLabel: 'Today', trapWindowLabel: 'Nothing to avoid', walkAdvice: 'Air is acceptable for normal daytime activity.' });
+    expect(getRoutineAdvice({ aqi: 80, isNight: true }).walkAdvice).toMatch(/evening stroll/);
+    expect(getRoutineAdvice({ aqi: 80, isSolarWindow: true })).toMatchObject({ headline: 'Optimal Solar Ventilation Window', safeWindowLabel: '12:45 PM – 3:15 PM' });
+  });
+
+  it('uses the supplied windows, and starts the delayed walk at the best window', () => {
+    const advice = getRoutineAdvice({ aqi: 80, isTrap: true, bestWindow: '1 PM - 4 PM', worstWindow: '6 AM - 9 AM' });
+    expect(advice).toMatchObject({ safeWindowLabel: '1 PM - 4 PM', trapWindowLabel: '6 AM - 9 AM', walkAdvice: 'Delay walks until 1 PM.' });
+    expect(getRoutineAdvice({ aqi: 120, isTrap: true }).walkAdvice).toBe('Delay walks until the 12:45 PM solar lift.');
+    expect(getRoutineAdvice({ aqi: 80, isTrap: true }).walkAdvice).toBe('Delay walks until 12:45 PM.');
+  });
+
+  it('falls back to sensible windows for moderate air', () => {
+    expect(getRoutineAdvice({ aqi: 120 })).toMatchObject({ safeWindowLabel: 'Wait for the midday solar lift', trapWindowLabel: 'Nothing to avoid' });
+    expect(getRoutineAdvice({ aqi: 120, isSolarWindow: true }).safeWindowLabel).toBe('12:45 PM – 3:15 PM');
   });
 
   it('never calls air above 200 safe or normal', () => {
