@@ -1,9 +1,10 @@
 import React from 'react';
 import { CARD, CARD_TITLE } from './ui';
 import type { Recommendations } from '../types';
+import type { FogOutlook } from '../utils/fog';
 import { weeklySavingKg } from '../utils/lowEmission';
 
-export const TodayCard: React.FC<{ routine: Recommendations['routine'] }> = ({ routine }) => (
+export const TodayCard: React.FC<{ routine: Recommendations['routine']; fog?: FogOutlook | null }> = ({ routine, fog }) => (
   <section aria-labelledby="today-title" className="w-full max-w-xl mx-auto mt-10 px-4">
     <div className="border-t border-black/[0.08] dark:border-white/[0.1] pt-5">
       <h2 id="today-title" className={CARD_TITLE}>What to do today</h2>
@@ -19,6 +20,11 @@ export const TodayCard: React.FC<{ routine: Recommendations['routine'] }> = ({ r
           <dd className="font-semibold text-amber-900 dark:text-amber-300">{routine.trapWindowLabel}</dd>
         </div>
       </dl>
+      {fog && (
+        <p role="status" className="mt-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 p-2.5 text-sm text-zinc-900 dark:text-zinc-100">
+          <span className="font-semibold">Fog alert: </span>{fog.label}
+        </p>
+      )}
     </div>
   </section>
 );

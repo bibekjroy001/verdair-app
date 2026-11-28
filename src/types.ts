@@ -1,4 +1,5 @@
 import type { RoutineAdvice } from './utils/airQualityAdvice.ts';
+import type { FogOutlook } from './utils/fog.ts';
 
 export interface Place {
   name: string;
@@ -32,6 +33,7 @@ export interface LivePayload {
   atmosphere: { pm25: number; pm10: number; no2: number; temp: number; humidity: number; windSpeed: number; localHour: number; condition: string; observedAt?: string; feelsLike?: number };
   mixingHeights: (number | null)[];
   hourlyFeelsLike?: (number | null)[];
+  fog?: FogOutlook | null;
   plantState: PlantStatePayload;
   recommendations: Recommendations;
   insightSource?: string;

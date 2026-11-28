@@ -1,6 +1,7 @@
 import { calculateSubIndex } from '../src/utils/cpcbAqi.ts';
 import { getRoutineAdvice } from '../src/utils/airQualityAdvice.ts';
 import { mergeInsight } from '../src/utils/insightSchema.ts';
+import { fogOutlook, type FogOutlook } from '../src/utils/fog.ts';
 import { buildHeatDay, isExtremeHeat } from '../src/utils/heat.ts';
 import { buildSchedule } from '../src/utils/mixingWindows.ts';
 import { chooseRegime, plantStateFor } from '../src/utils/plantRegime.ts';
@@ -13,7 +14,10 @@ const RETRY_AI_MS = 2 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 4000;
 const MAX_CACHE_ENTRIES = 500;
 
+/** Bump when the payload shape changes so a new deployment never serves older cached shapes. */
+const PAYLOAD_VERSION = 5;
 const HEAT_ADVICE_MAX_AQI = 150;
+const HOURS_PER_DAY = 24;
 
 const cache = new Map<string, { data: unknown; expires: number }>();
 
@@ -43,7 +47,7 @@ interface AirResponse {
 
 interface WeatherResponse {
   current?: Current;
-  hourly?: { boundary_layer_height?: (number | null)[]; apparent_temperature?: (number | null)[] };
+  hourly?: { boundary_layer_height?: (number | null)[]; apparent_temperature?: (number | null)[]; visibility?: (number | null)[]; weather_code?: (number | null)[] };
   utc_offset_seconds?: number;
 }
 
@@ -55,6 +59,7 @@ export interface Telemetry {
   };
   mixingHeights: (number | null)[];
   hourlyFeelsLike: (number | null)[];
+  fog: FogOutlook | null;
   cpcbAqi: number;
   isTrap: boolean;
   isSolarWindow: boolean;
@@ -92,13 +97,13 @@ async function getJson<T>(url: string): Promise<T> {
 
 /** Live conditions for a place, all from Open-Meteo. Throws UpstreamError rather than inventing readings. */
 export async function fetchTelemetry(lat: number, lon: number, withAi = true): Promise<Telemetry> {
-  const cacheKey = `wx:${lat.toFixed(2)}:${lon.toFixed(2)}`;
+  const cacheKey = `wx:${PAYLOAD_VERSION}:${lat.toFixed(2)}:${lon.toFixed(2)}`;
   const cached = getCached<Telemetry>(cacheKey);
   if (cached) return cached;
 
   const [air, wx] = await Promise.all([
     getJson<AirResponse>(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,dust&timezone=auto`),
-    getJson<WeatherResponse>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,precipitation,weather_code,visibility&hourly=boundary_layer_height,apparent_temperature&forecast_days=1&timezone=auto`),
+    getJson<WeatherResponse>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,precipitation,weather_code,visibility&hourly=boundary_layer_height,apparent_temperature,visibility,weather_code&forecast_days=2&timezone=auto`),
   ]);
 
   const pm25 = num(air.current, 'pm2_5');
@@ -123,8 +128,9 @@ export async function fetchTelemetry(lat: number, lon: number, withAi = true): P
   );
 
   const localHour = (new Date().getUTCHours() + Math.round((wx.utc_offset_seconds ?? 0) / 3600) + 24) % 24;
-  const mixingHeights = wx.hourly?.boundary_layer_height ?? [];
-  const hourlyFeelsLike = wx.hourly?.apparent_temperature ?? [];
+  const mixingHeights = (wx.hourly?.boundary_layer_height ?? []).slice(0, HOURS_PER_DAY);
+  const hourlyFeelsLike = (wx.hourly?.apparent_temperature ?? []).slice(0, HOURS_PER_DAY);
+  const fog = fogOutlook(wx.hourly?.visibility ?? [], wx.hourly?.weather_code ?? [], localHour);
   const schedule = buildSchedule(mixingHeights, localHour);
   const nowSlot = schedule?.slots[localHour];
   const isTrap = nowSlot ? nowSlot.trap && cpcbAqi > 100 : false;
@@ -138,6 +144,7 @@ export async function fetchTelemetry(lat: number, lon: number, withAi = true): P
     atmosphere: { pm25, pm10, no2, coMg, temp, humidity, windSpeed, precip, localHour, condition: weather.label, visibilityM, observedAt, feelsLike },
     mixingHeights,
     hourlyFeelsLike,
+    fog,
     cpcbAqi,
     isTrap,
     isSolarWindow,
@@ -162,6 +169,12 @@ export async function fetchTelemetry(lat: number, lon: number, withAi = true): P
   const heat = isExtremeHeat(temp, feelsLike) && cpcbAqi <= HEAT_ADVICE_MAX_AQI;
   const heatDay = buildHeatDay(hourlyFeelsLike, localHour);
   if (heat) payload.recommendations.routine = heatRoutine(feelsLike, heatDay);
+
+  if (fog && fog.level !== 'shallow') {
+    const r = payload.recommendations.routine;
+    r.trapWindowLabel = `${fog.span} (fog)`;
+    if (r.safeWindowLabel === 'All Day Safe') r.safeWindowLabel = 'After the fog clears';
+  }
 
   const ai = withAi ? await getInsight({
     aqi: cpcbAqi, pm25, pm10, no2, temp, humidity, windSpeed, precip, localHour, isTrap, isSolarWindow, regime: plantState.regimeName, condition: weather.label,
@@ -192,6 +205,7 @@ export async function buildAskFacts(name: unknown, lat: number, lon: number) {
     localHour: t.atmosphere.localHour,
     precip: t.atmosphere.precip,
     condition: t.atmosphere.condition,
+    fog: t.fog?.label ?? 'none expected in the next 24 hours',
     month: new Date().toLocaleString('en', { month: 'long', timeZone: 'UTC' }),
     bestTime: t.recommendations.routine.safeWindowLabel,
     worstTime: t.recommendations.routine.trapWindowLabel,

@@ -172,7 +172,7 @@ export default function App() {
               condition={live.payload.atmosphere.condition}
               feelsLike={live.payload.atmosphere.feelsLike}
             />
-            <TodayCard routine={live.payload.recommendations.routine} />
+            <TodayCard routine={live.payload.recommendations.routine} fog={live.payload.fog} />
 
             <div className="w-full max-w-xl mx-auto mt-8 px-4 flex flex-col items-center">
               <button
