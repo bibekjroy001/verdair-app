@@ -1,5 +1,6 @@
 import React from 'react';
 import { CARD, CARD_TITLE } from './ui';
+import { weeklySavingKg } from '../utils/lowEmission';
 
 interface RoutineProps {
   headline: string;
@@ -54,6 +55,16 @@ export const DetailCards: React.FC<DetailProps> = ({ indoorHacks, impactLedger }
       <p className="text-sm text-zinc-700 dark:text-zinc-300 mt-1">
         About {impactLedger.cigarettesAvoided} cigarettes' worth, if you wear a well-fitted N95 mask for a day outdoors.
       </p>
+    </section>
+    <section className={CARD}>
+      <h3 className={CARD_TITLE}>Small choices, real impact</h3>
+      <ul className="space-y-1.5 text-sm text-zinc-800 dark:text-zinc-100 list-disc pl-4">
+        <li>A 10 km commute by metro instead of a petrol car saves about {weeklySavingKg('car', 'metro', 10)} kg of CO2 a week.</li>
+        <li>The same commute by bus instead of a motorcycle saves about {weeklySavingKg('motorcycle', 'bus', 10)} kg a week.</li>
+        <li>Cook on LPG or induction instead of wood or dung cakes. Smoke from burning biomass is a major source of indoor fine dust.</li>
+        <li>Never burn leaves, plastic or garbage in winter, and switch off your engine at red lights.</li>
+      </ul>
+      <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">CO2 figures are approximate tailpipe averages per passenger-km. Ask the plant for a plan that fits your own day.</p>
     </section>
   </div>
 );
