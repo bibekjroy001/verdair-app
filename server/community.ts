@@ -1,11 +1,12 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { addToCell, isPersistent, overLimit, readCells } from './store.ts';
+import { randomUUID } from 'node:crypto';
+import { tooManyRequests } from './limits.ts';
+import { validCoords } from './validate.ts';
+import { addToCell, isPersistent, readCells } from './store.ts';
 import { isReportCategory, type ReportCategory } from '../src/utils/communityCategories.ts';
 
 const CELL_DEG = 0.05;
 const RADIUS_KM = 6;
 const WINDOW_MS = 24 * 60 * 60 * 1000;
-const REPORTS_PER_HOUR = 3;
 
 interface Stored {
   id: string;
@@ -71,10 +72,9 @@ export async function nearbySummary(lat: number, lon: number): Promise<Community
 
 export async function submitReport(category: unknown, lat: number, lon: number, ip: string): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   if (!isReportCategory(category)) return { ok: false, status: 400, error: 'Unknown report type.' };
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { ok: false, status: 400, error: 'Pick a city first.' };
-  const who = createHash('sha256').update(ip || 'unknown').digest('hex').slice(0, 16);
+  if (!validCoords(lat, lon)) return { ok: false, status: 400, error: 'Pick a city first.' };
   try {
-    if (await overLimit(`rl:report:${who}`, REPORTS_PER_HOUR, 3600)) {
+    if (await tooManyRequests('report', ip)) {
       return { ok: false, status: 429, error: 'You have sent a few reports already. Please try again in an hour.' };
     }
     const now = Date.now();

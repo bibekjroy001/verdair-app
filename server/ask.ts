@@ -82,7 +82,7 @@ const dropDubious = (text: string): string => {
   return kept.length ? kept.join(' ').trim() : text;
 };
 
-const maxSentences = (text: string, n: number) => (text.match(/[^.!?\u0964]+[.!?\u0964]+/g) ?? [text]).slice(0, n).join(' ').trim();
+const maxSentences = (text: string, n: number) => (text.match(/[^.!?\u0964]+[.!?\u0964]+/g) ?? [text]).slice(0, n).map((s) => s.trim()).join(' ');
 
 function trimToSentence(text: string, max: number): string {
   if (text.length <= max) return text;
@@ -90,12 +90,64 @@ function trimToSentence(text: string, max: number): string {
   return cut.slice(0, Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.')) + 1) || cut;
 }
 
-const decode = (s: string) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const decode = (s: string) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
 
 const clean = (value: unknown, max: number): string => {
   const scan = sanitizeAndGuardPrompt(String(value ?? ''), max);
   return scan.isSafe ? decode(scan.sanitizedText).trim() : '';
 };
+
+const MAX_QUESTION_CHARS = 200;
+const MAX_LIFESTYLE_CHARS = 300;
+const MAX_REMEMBER_CHARS = 200;
+const MAX_ANSWER_CHARS = 900;
+const MAX_ANSWER_SENTENCES = 3;
+const LLM_TIMEOUT_MS = 8000;
+const INDOOR_TOPIC = /indoor|inside|flat|apartment|house|home|room|purifier|kitchen/i;
+
+interface PromptInput {
+  question: string;
+  lifestyle: string;
+  profile: Profile;
+  language: string;
+  facts: AskFacts;
+  ctx: AskContext;
+}
+
+function buildPrompt({ question, lifestyle, profile, language, facts, ctx }: PromptInput): string {
+  const risks = environmentRisks({ temp: facts.temp, humidity: facts.humidity, precip: facts.precip, aqi: facts.aqi });
+  const transport = Object.fromEntries(TRANSPORT.map((t) => [t.label, t.gPerKm]));
+  return [
+    ...(INDOOR_TOPIC.test(question) ? ['TOPIC: INDOOR AIR. Reply with exactly 2 items from INDOOR_HACKS fitted to their situation. Any technique not listed there (showers, bowls of water, humidifiers, fans) is wrong.'] : []),
+    `FACTS: ${JSON.stringify(facts)}`,
+    `SEASON: ${ctx.season}`,
+    `COMMUNITY: ${summaryForPrompt(ctx.community)}`,
+    `PROFILE: ${lifestyle || 'unknown'}`,
+    `INDOOR_HACKS: ${JSON.stringify(INDOOR_HACKS)}`,
+    `TRANSPORT_G_CO2_PER_KM: ${JSON.stringify(transport)}`,
+    `RISKS: ${JSON.stringify(risks)}`,
+    `PERSON: ${PROFILE_TEXT[profile]}`,
+    `LANGUAGE: ${language}`,
+    `QUESTION: ${question}`,
+  ].join('\n');
+}
+
+const hasAnswer = (d: unknown): boolean => typeof (d as { answer?: unknown })?.answer === 'string' && (d as { answer: string }).answer.length > 0;
+
+function buildAiResult(ai: { data: unknown; provider: string }, facts: AskFacts, floor: Verdict): AskResult {
+  const data = ai.data as { answer: string; verdict?: Verdict; remember?: unknown; report?: unknown };
+  const aiVerdict = data.verdict && data.verdict in RANK ? data.verdict : floor;
+  const verdict = RANK[aiVerdict] >= RANK[floor] ? aiVerdict : floor;
+  const remember = clean(data.remember, MAX_REMEMBER_CHARS);
+  return {
+    answer: maxSentences(dropDubious(trimToSentence(data.answer, MAX_ANSWER_CHARS)), MAX_ANSWER_SENTENCES),
+    verdict,
+    source: ai.provider,
+    facts,
+    ...(remember ? { remember } : {}),
+    ...(isReportCategory(data.report) ? { report: data.report } : {}),
+  };
+}
 
 export async function answerQuestion(
   rawQuestion: unknown,
@@ -104,48 +156,18 @@ export async function answerQuestion(
   facts: AskFacts,
   ctx: AskContext,
 ): Promise<AskResult | { error: string }> {
-  const scan = sanitizeAndGuardPrompt(String(rawQuestion ?? ''), 200);
+  const scan = sanitizeAndGuardPrompt(String(rawQuestion ?? ''), MAX_QUESTION_CHARS);
   if (!scan.sanitizedText.trim()) return { error: 'Please type a question.' };
   if (!scan.isSafe) return { error: 'That question could not be processed. Please rephrase it.' };
   const question = decode(scan.sanitizedText);
 
-  const lifestyle = clean(ctx.lifestyle, 300);
+  const lifestyle = clean(ctx.lifestyle, MAX_LIFESTYLE_CHARS);
   const profile: Profile = PROFILES.find((p) => p === rawProfile) ?? inferProfile(`${question} ${lifestyle}`);
   const language = LANGUAGES.find((l) => l === rawLanguage) ?? 'the same language the user asked in';
   const floor = ruleVerdict(facts.aqi, profile);
-  const risks = environmentRisks({ temp: facts.temp, humidity: facts.humidity, precip: facts.precip, aqi: facts.aqi });
-  const transport = Object.fromEntries(TRANSPORT.map((t) => [t.label, t.gPerKm]));
 
-  const ai = await generateJson(
-    SYSTEM,
-    [
-      ...(/indoor|inside|flat|apartment|house|home|room|purifier|kitchen/i.test(question) ? ['TOPIC: INDOOR AIR. Reply with exactly 2 items from INDOOR_HACKS fitted to their situation. Any technique not listed there (showers, bowls of water, humidifiers, fans) is wrong.'] : []),
-      `FACTS: ${JSON.stringify(facts)}`,
-      `SEASON: ${ctx.season}`,
-      `COMMUNITY: ${summaryForPrompt(ctx.community)}`,
-      `PROFILE: ${lifestyle || 'unknown'}`,
-      `INDOOR_HACKS: ${JSON.stringify(INDOOR_HACKS)}`,
-      `TRANSPORT_G_CO2_PER_KM: ${JSON.stringify(transport)}`,
-      `RISKS: ${JSON.stringify(risks)}`,
-      `PERSON: ${PROFILE_TEXT[profile]}`,
-      `LANGUAGE: ${language}`,
-      `QUESTION: ${question}`,
-    ].join('\n'),
-    (d) => typeof (d as { answer?: unknown })?.answer === 'string' && (d as { answer: string }).answer.length > 0,
-    8000,
-  );
-
+  const prompt = buildPrompt({ question, lifestyle, profile, language, facts, ctx });
+  const ai = await generateJson(SYSTEM, prompt, hasAnswer, LLM_TIMEOUT_MS);
   if (!ai) return { answer: ruleAnswer(facts, floor), verdict: floor, source: 'rules', facts };
-  const data = ai.data as { answer: string; verdict?: Verdict; remember?: unknown; report?: unknown };
-  const aiVerdict = data.verdict && data.verdict in RANK ? data.verdict : floor;
-  const verdict = RANK[aiVerdict] >= RANK[floor] ? aiVerdict : floor;
-  const remember = clean(data.remember, 200);
-  return {
-    answer: maxSentences(dropDubious(trimToSentence(data.answer, 900)), 3),
-    verdict,
-    source: ai.provider,
-    facts,
-    ...(remember ? { remember } : {}),
-    ...(isReportCategory(data.report) ? { report: data.report } : {}),
-  };
+  return buildAiResult(ai, facts, floor);
 }

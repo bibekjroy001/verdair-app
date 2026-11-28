@@ -42,7 +42,8 @@ export async function transcribe(audioBase64: string, mimeType: string): Promise
       lastError = err;
     }
   }
-  if (!data) throw lastError;  const raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  if (!data) throw lastError;
+  const raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
   try {
     const text = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? '{}').text;
     return typeof text === 'string' ? text.trim() : '';
