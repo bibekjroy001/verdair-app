@@ -110,17 +110,25 @@ export async function searchPlaces(rawQuery: string): Promise<Place[]> {
     .slice(0, MAX_RESULTS);
 }
 
+interface OsmReverse {
+  address?: { city?: string; town?: string; village?: string; municipality?: string; city_district?: string; suburb?: string; state_district?: string; county?: string; state?: string };
+}
+
+/** Turns coordinates into a readable place name, e.g. "Guwahati, Assam". */
+async function reverseName(lat: number, lon: number): Promise<string> {
+  const r = await fetchJson<OsmReverse>(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&zoom=10&accept-language=en`, { 'User-Agent': OSM_AGENT });
+  const a = r?.address;
+  const place = a?.city ?? a?.town ?? a?.village ?? a?.municipality ?? a?.city_district ?? a?.suburb ?? a?.state_district ?? a?.county;
+  if (!place) return a?.state ?? 'Your location';
+  return a?.state && a.state !== place ? `${place}, ${a.state}` : place;
+}
+
 /** GPS coordinates when given, otherwise the caller's IP location, otherwise New Delhi. */
 export async function resolvePlace(payload: Record<string, unknown>, ip: string): Promise<Place> {
-  if (payload.mode === 'gps' && payload.latitude && payload.longitude) {
-    return {
-      id: 'gps',
-      name: String(payload.name || 'Current Location'),
-      country: '',
-      lat: Number(payload.latitude),
-      lon: Number(payload.longitude),
-      timezone: 'auto',
-    };
+  if (payload.mode === 'gps' && Number.isFinite(Number(payload.latitude)) && Number.isFinite(Number(payload.longitude))) {
+    const lat = Number(payload.latitude);
+    const lon = Number(payload.longitude);
+    return { id: 'gps', name: await reverseName(lat, lon), country: '', lat, lon, timezone: 'auto' };
   }
   const ipData = await fetchJson<IpInfo>(`https://ipwho.is/${ip}`);
   if (!ipData?.success) return DEFAULT_PLACE;

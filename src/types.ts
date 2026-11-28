@@ -5,6 +5,7 @@ export interface Place {
   name: string;
   lat: number;
   lon: number;
+  source?: 'gps' | 'ip' | 'user';
 }
 
 export interface PlantStatePayload {

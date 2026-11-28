@@ -39,6 +39,7 @@ Verdair was built for **PromptWars Challenge 06, Urban Air Quality Assistant**: 
 
 ## What it does
 
+- **Your location, automatically.** On arrival the app asks for GPS permission. If you allow it, GPS is used (rounded to about 1 km, named through OpenStreetMap). If you decline or GPS is unavailable, it falls back to your approximate location from your network address, then to New Delhi. The page shows which one it used, and your own search or compass tap always wins.
 - **Any city in the world.** Search by name (Open-Meteo geocoding plus OpenStreetMap Nominatim, so states and regions such as "Punjab" resolve too), use GPS, or fall back to your IP location, then to New Delhi.
 - **A plant that reacts to the air.** A procedural 3D plant (Three.js) switches between weather regimes such as Morning Smog, Smoky Haze, Clear Breeze, Fresh Rain and Freezing Frost. The whole page background takes on the regime's colour, so the area under the plant always matches the scene above it.
 - **Plain-language status.** One word (Good ... Hazardous), one sentence from the plant, the AQI and temperature, then "What to do today" with the best and worst times outside.
