@@ -1,0 +1,104 @@
+// @vitest-environment jsdom
+import './setup';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { CaptchaGate } from '../components/CaptchaGate';
+import { apiFetch, forgetCaptcha, hasCaptchaHint, rememberCaptcha } from '../utils/captchaSession';
+
+vi.mock('../components/HCaptchaWidget', () => ({
+  HCaptchaWidget: ({ onToken }: { onToken: (t: string) => void }) => <button onClick={() => onToken('solved-token')}>solve</button>,
+}));
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubEnv('VITE_HCAPTCHA_SITEKEY', 'site');
+  vi.stubEnv('VITE_CAPTCHA_DISABLED', '');
+});
+
+describe('CaptchaGate', () => {
+  it('skips the check entirely when the temporary disable flag is set', () => {
+    vi.stubEnv('VITE_CAPTCHA_DISABLED', '1');
+    render(<CaptchaGate><p>the app</p></CaptchaGate>);
+    expect(screen.getByText('the app')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows the check first and keeps the app and the server untouched until it is solved', () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    render(<CaptchaGate><p>the app</p></CaptchaGate>);
+    expect(screen.getByRole('dialog', { name: /security check/i })).toBeInTheDocument();
+    expect(screen.queryByText('the app')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('lets the app start after the server accepts the captcha, and remembers it', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<CaptchaGate><p>the app</p></CaptchaGate>);
+    await userEvent.click(screen.getByRole('button', { name: 'solve' }));
+    expect(await screen.findByText('the app')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/captcha/verify', expect.objectContaining({ method: 'POST', body: JSON.stringify({ token: 'solved-token' }) }));
+    expect(hasCaptchaHint()).toBe(true);
+  });
+
+  it('stays closed and says so when the server rejects the captcha', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ error: 'no' }, 403)));
+    render(<CaptchaGate><p>the app</p></CaptchaGate>);
+    await userEvent.click(screen.getByRole('button', { name: 'solve' }));
+    expect(await screen.findByText(/did not pass/i)).toBeInTheDocument();
+    expect(screen.queryByText('the app')).not.toBeInTheDocument();
+    expect(hasCaptchaHint()).toBe(false);
+  });
+
+  it('stays closed when the server cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    render(<CaptchaGate><p>the app</p></CaptchaGate>);
+    await userEvent.click(screen.getByRole('button', { name: 'solve' }));
+    expect(await screen.findByText(/did not pass/i)).toBeInTheDocument();
+  });
+
+  it('skips the check for a visitor who solved it recently', () => {
+    rememberCaptcha();
+    render(<CaptchaGate><p>the app</p></CaptchaGate>);
+    expect(screen.getByText('the app')).toBeInTheDocument();
+  });
+
+  it('asks again over the running app when the server wants a fresh check, then retries the call', async () => {
+    rememberCaptcha();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ captcha: true, reason: 'step-up' }, 401))
+      .mockResolvedValueOnce(json({ ok: true }))
+      .mockResolvedValueOnce(json({ saved: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<CaptchaGate><p>the app</p></CaptchaGate>);
+
+    let result!: Promise<Response>;
+    act(() => {
+      result = apiFetch('/api/community/report', { method: 'POST' });
+    });
+    expect(await screen.findByRole('dialog', { name: /one more quick check/i })).toBeInTheDocument();
+    expect(screen.getByText('the app')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'solve' }));
+    expect(await (await result).json()).toEqual({ saved: true });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('apiFetch', () => {
+  it('passes other errors through untouched', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ error: 'x' }, 401)));
+    expect((await apiFetch('/api/x')).status).toBe(401);
+  });
+
+  it('forgets an expired hint', () => {
+    rememberCaptcha();
+    forgetCaptcha();
+    expect(hasCaptchaHint()).toBe(false);
+    expect(hasCaptchaHint(Date.now() + 1)).toBe(false);
+  });
+});

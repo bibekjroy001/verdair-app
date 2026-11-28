@@ -1,0 +1,77 @@
+import { useEffect, useRef, useState } from 'react';
+
+const READY_CALLBACK = 'verdairHcaptchaReady';
+const SCRIPT = `https://js.hcaptcha.com/1/api.js?render=explicit&onload=${READY_CALLBACK}`;
+
+interface HCaptcha {
+  render: (el: HTMLElement, options: Record<string, unknown>) => string;
+  reset: (id?: string) => void;
+}
+
+declare global {
+  interface Window {
+    hcaptcha?: HCaptcha;
+    verdairHcaptchaReady?: () => void;
+  }
+}
+
+let loading: Promise<HCaptcha> | null = null;
+
+function loadScript(): Promise<HCaptcha> {
+  if (loading) return loading;
+  const attempt = new Promise<HCaptcha>((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = SCRIPT;
+    el.async = true;
+    window.verdairHcaptchaReady = () => (window.hcaptcha ? resolve(window.hcaptcha) : reject(new Error('hCaptcha missing')));
+    el.onerror = () => reject(new Error('hCaptcha failed to load'));
+    document.head.append(el);
+  });
+  loading = attempt;
+  attempt.catch(() => {
+    loading = null;
+  });
+  return attempt;
+}
+
+interface Props {
+  sitekey: string;
+  onToken: (token: string) => void;
+}
+
+export function HCaptchaWidget({ sitekey, onToken }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadScript()
+      .then((hcaptcha) => {
+        if (cancelled || !box.current) return;
+        box.current.replaceChildren();
+        hcaptcha.render(box.current, { sitekey, callback: onToken, 'error-callback': () => setFailed(true), 'expired-callback': () => setFailed(true) });
+      })
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [sitekey, onToken, attempt]);
+
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <div ref={box} />
+      {failed && (
+        <div role="alert" className="text-center">
+          <p className="text-sm text-zinc-700">The security check could not load.</p>
+          <button type="button" onClick={() => {
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }} className="mt-2 px-4 py-2 rounded-full text-sm font-semibold bg-zinc-900 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+            Try again
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
