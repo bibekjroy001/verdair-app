@@ -23,6 +23,7 @@ export const InversionTimeline: React.FC<{ inversion: InversionAnalysis; aqi: nu
   const { hourlyTimeline, currentHour, summaryAdvisory } = inversion;
   const [selected, setSelected] = useState(currentHour);
   const hour = hourlyTimeline[selected] ?? hourlyTimeline[currentHour];
+  const summary = aqi > SEVERE_AQI ? 'Air is unhealthy all day. The bars show when it is least bad.' : summaryAdvisory;
   const actionLabel = (h: HourlyAtmosphericProfile) =>
     aqi > SEVERE_AQI ? 'Keep windows closed' : ACTION_LABEL[h.recommendedOutdoorAction];
 
@@ -30,7 +31,7 @@ export const InversionTimeline: React.FC<{ inversion: InversionAnalysis; aqi: nu
     <section aria-labelledby="hourly-title" className={CARD}>
       <h3 id="hourly-title" className={CARD_TITLE}>Hourly forecast</h3>
       {winter && aqi > 100 && <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">Winter smog season: cold nights trap smoke near the ground, so mornings are the worst.</p>}
-      <p className="text-sm text-zinc-700 dark:text-zinc-300">{summaryAdvisory}</p>
+      <p className="text-sm text-zinc-700 dark:text-zinc-300">{summary}</p>
 
       <div className="mt-3 grid grid-cols-24 gap-1 h-28 items-end">
         {hourlyTimeline.map((item) => {

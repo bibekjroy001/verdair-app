@@ -21,7 +21,7 @@ export interface IncidentReport {
 }
 
 
-const STORAGE_KEY = 'aeroguard_incident_reports';
+const STORAGE_KEY = 'verdair_incident_reports';
 
 function loadReports(): IncidentReport[] {
   try {

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-const KEY = 'aeroguard_lifestyle';
+const KEY = 'verdair_lifestyle';
 
 const read = (): string => {
   try {

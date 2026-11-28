@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { parse as parseUrl } from 'node:url';
 import { rateLimited } from './ask.ts';
+import { isBlockedBot } from './botGuard.ts';
 import { runAssistant } from './assistant.ts';
 import { nearbySummary, submitReport } from './community.ts';
 import { DEFAULT_PLACE, resolvePlace, searchPlaces } from './geo.ts';
@@ -19,7 +20,10 @@ async function readBody(req: IncomingMessage, res: ServerResponse): Promise<Body
   }
 }
 
+const NOT_HUMAN = { error: 'Could not verify that you are human. Please reload the page and try again.' };
+
 async function handleAsk(req: IncomingMessage, res: ServerResponse, spoken: boolean) {
+  if (await isBlockedBot(req)) return sendJson(res, 403, NOT_HUMAN);
   const ip = clientIp(req);
   if (rateLimited(ip)) return sendJson(res, 429, { error: 'Too many questions. Try again in a minute.' });
   if (spoken && !speechConfigured()) return sendJson(res, 503, { error: 'Voice is not set up on this server yet.' });
@@ -66,6 +70,7 @@ async function handleAsk(req: IncomingMessage, res: ServerResponse, spoken: bool
 }
 
 async function handleReport(req: IncomingMessage, res: ServerResponse) {
+  if (await isBlockedBot(req)) return sendJson(res, 403, NOT_HUMAN);
   const body = await readBody(req, res);
   if (!body) return;
   const lat = Number(body.lat);

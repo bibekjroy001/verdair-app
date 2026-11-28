@@ -1,4 +1,5 @@
 import { StrictMode } from 'react'
+import { initBotId } from 'botid/client/core'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
@@ -11,3 +12,11 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 )
+
+initBotId({
+  protect: [
+    { path: '/api/ask', method: 'POST' },
+    { path: '/api/voice', method: 'POST' },
+    { path: '/api/community/report', method: 'POST' },
+  ],
+});

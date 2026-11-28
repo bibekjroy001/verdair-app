@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error('AeroGuard caught boundary error:', error, errorInfo);
+    console.error('Verdair caught boundary error:', error, errorInfo);
   }
 
   handleReload = () => {
@@ -49,7 +49,7 @@ export class ErrorBoundary extends Component<Props, State> {
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold tracking-tight transition-all cursor-pointer shadow-sm"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Reload AeroGuard</span>
+              <span>Reload Verdair</span>
             </button>
           </div>
         </div>

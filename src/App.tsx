@@ -108,7 +108,7 @@ export default function App() {
     >
       <header className="sticky top-0 z-30 pt-3 pb-2 px-4 backdrop-blur-md bg-white/70 dark:bg-zinc-900/70 border-b border-black/[0.04] dark:border-white/[0.04]">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
-          <div className="font-bold text-sm tracking-tight text-zinc-900 dark:text-white shrink-0">AeroGuard</div>
+          <div className="font-bold text-sm tracking-tight text-zinc-900 dark:text-white shrink-0">Verdair</div>
           <LocationBar currentLocationName={place?.name ?? 'Finding your location\u2026'} onSelectLocation={setPlace} />
         </div>
       </header>
