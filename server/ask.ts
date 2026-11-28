@@ -1,4 +1,5 @@
 import { generateJson } from './llm.ts';
+import { TRANSPORT } from '../src/utils/lowEmission.ts';
 import { environmentRisks } from '../src/utils/healthRisks.ts';
 import { sanitizeAndGuardPrompt } from '../src/utils/security.ts';
 import { PROFILES, RANK, inferProfile, ruleVerdict, type Profile, type Verdict } from '../src/utils/askRules.ts';
@@ -44,7 +45,8 @@ function ruleAnswer(f: AskFacts, verdict: Verdict): string {
 const SYSTEM = `You are AeroGuard's air-quality advisor. Answer the user's question using ONLY the numbers in FACTS and the conditions in RISKS.
 Never invent readings, cities or health claims.
 If the question is about disease, infection or health: name the 2 most likely diseases from RISKS that are realistic for this place and month (if RISKS is short, add diseases typical for this region in this month, such as post-monsoon dengue), say why this weather favours them, then give 2 quick ways to stay protected in the same breath. Say these are risks from today's conditions, not reports of an outbreak. Never diagnose; for fever or severe symptoms say to see a doctor. Be specific: mention the actual AQI or time window that drives your answer.
-This will be read aloud: max 2 short sentences and under 45 words in total, no lists, no symbols, no markdown, plain words, no medical diagnosis. If the question is not about air, weather, health or disease risk, say you can only help with air quality and health.
+If the question is about routines, commuting, cooking, heating or what to change: give one low-emission routine that fits their lifestyle and today's AQI and time windows, one sustainable alternative, and the direct impact using TRANSPORT_G_CO2_PER_KM (say the distance you assumed, and that figures are estimates). Use ONLY those figures for emissions; for cooking or heating, give no numbers, only the direction (for example LPG or induction instead of burning wood). Mention what the choice means for the family's own exposure.
+This will be read aloud: max 2 short sentences and under 45 words in total (up to 3 sentences and 60 words for routine or lifestyle questions), no lists, no symbols, no markdown, plain words, no medical diagnosis. If the question is not about air, weather, health or disease risk, say you can only help with air quality and health.
 Reply as JSON: {"answer": string, "verdict": "go" | "caution" | "avoid"}. Write "answer" in the requested language.`;
 
 function trimToSentence(text: string, max: number): string {
@@ -78,7 +80,7 @@ export async function answerQuestion(
 
   const ai = await generateJson(
     SYSTEM,
-    `FACTS: ${JSON.stringify(facts)}\nRISKS: ${JSON.stringify(environmentRisks({ temp: facts.temp, humidity: facts.humidity, precip: facts.precip, aqi: facts.aqi }))}\nPERSON: ${PROFILE_TEXT[profile]}\nLANGUAGE: ${language}\nQUESTION: ${scan.sanitizedText}`,
+    `FACTS: ${JSON.stringify(facts)}\nTRANSPORT_G_CO2_PER_KM: ${JSON.stringify(Object.fromEntries(TRANSPORT.map((t) => [t.label, t.gPerKm])))}\nRISKS: ${JSON.stringify(environmentRisks({ temp: facts.temp, humidity: facts.humidity, precip: facts.precip, aqi: facts.aqi }))}\nPERSON: ${PROFILE_TEXT[profile]}\nLANGUAGE: ${language}\nQUESTION: ${scan.sanitizedText}`,
     (d) => typeof (d as { answer?: unknown })?.answer === 'string' && (d as { answer: string }).answer.length > 0,
     8000,
   );
