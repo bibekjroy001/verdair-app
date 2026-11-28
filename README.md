@@ -1,10 +1,36 @@
 # Verdair
 
+[![CI](https://github.com/bibekjroy001/verdair-app/actions/workflows/ci.yml/badge.svg)](https://github.com/bibekjroy001/verdair-app/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Node 24](https://img.shields.io/badge/node-%E2%89%A524-339933)
+![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6)
+
 A talking plant that shows how clean the air is in any city and answers spoken questions about air, health and greener daily routines.
 
 Live: https://verdair.vercel.app
 
+## Chosen vertical: Urban Air Quality Assistant (Challenge 06)
+
+**Persona:** a city resident who wants to know, in plain words, whether the air is safe right now and what to do about it: when to open windows, how risky it is for their health, how to cut their own emissions.
+
+**Approach and logic**
+- Live readings (PM2.5, PM10, NO2, CO, weather, boundary-layer height) are fetched on the server from Open-Meteo, turned into an Indian CPCB AQI, and mapped to one of 8 plant scenes (smog, clear, fog, haze, dust, rain, frost, heat).
+- Decisions use context: the place, local hour, season, temperature, the person's lifestyle and profile (child, elder, athlete, asthma), and unverified neighbourhood reports within 6 km.
+- Fixed safety rules set a minimum verdict (go, caution, avoid). The AI words the advice and can only make it stricter, never looser.
+- Vercel BotID and per-visitor rate limits protect the paid routes. The captcha is removed for now and is easy to put back (see `docs/captcha-removed/REINSTATE.md`).
+
+**How it works:** open the app, see the plant for your place, tap it and ask a question out loud. The server transcribes, answers from live data and speaks back. Full detail is in the sections below.
+
+**Assumptions**
+- Open-Meteo is modelled data; it can understate very local fog or smoke.
+- CPCB breakpoints are applied to the current reading, not a 24-hour average.
+- Location comes from GPS if allowed, else the network, else New Delhi; the person's own choice always wins.
+- Neighbourhood reports are anonymous and unverified, and are always labelled that way.
+- Health and routine advice is general guidance, not medical advice.
+
 ## The plant reacts to the real weather
+
+The plant has no picker, tour or keyboard shortcuts. It shows the scene the server derives from live data for the chosen place, and stays hidden until that data arrives. If live data is unavailable the app says so instead of showing a sample scene. The plant page cannot be browsed on its own: opening it directly sends you to the app. The camera is fixed, so scrolling and swiping on phones and desktops work normally over the plant.
 
 Each picture is the live site on 28 November 2026 for a different place. The plant, its colour, the mist and the page background all follow the weather Open-Meteo reports at that moment.
 
@@ -14,6 +40,7 @@ Each picture is the live site on 28 November 2026 for a different place. The pla
 | <img src="docs/screenshots/gallery/marble-bar-heat.jpg" alt="Marble Bar" /><br>**Marble Bar, Australia**: extreme heat, 43°C. Wilting, bleached leaves on a warm page. | <img src="docs/screenshots/gallery/jakarta-rain.jpg" alt="Jakarta" /><br>**Jakarta**: rain showers, 26°C. Wet, upright leaves with rain streaks. |
 | <img src="docs/screenshots/gallery/anchorage-snow.jpg" alt="Anchorage" /><br>**Anchorage**: snow, 0°C (feels -4°C). Frosted leaves on an icy-blue page. | <img src="docs/screenshots/gallery/reykjavik-clear.jpg" alt="Reykjavik" /><br>**Reykjavik**: clean air, AQI 8. A healthy plant on a clear, white page. |
 | <img src="docs/screenshots/gallery/honolulu-clear.jpg" alt="Honolulu" /><br>**Honolulu**: clean air, AQI 15. Full, glossy leaves. | <img src="docs/screenshots/gallery/fog-preview.jpg" alt="Heavy Fog scene" /><br>**Heavy Fog scene** (forced preview, because no city had fog at capture time): drifting cloud puffs appear only when visibility is under 1 km. |
+
 Verdair was built for **PromptWars Challenge 06, Urban Air Quality Assistant**: a GenAI assistant that helps families and communities cope with severe winter smog, with low-emission routines, indoor air hacks and sustainable alternatives tailored to their location and lifestyle, and a clear explanation of the direct impact of their choices.
 
 ---
@@ -34,6 +61,8 @@ Verdair was built for **PromptWars Challenge 06, Urban Air Quality Assistant**: 
 12. [Test and quality checks](#test-and-quality-checks)
 13. [Deploy](#deploy)
 14. [Known limitations](#known-limitations)
+15. [Contributing](#contributing)
+16. [License](#license)
 
 ---
 
@@ -101,10 +130,10 @@ flowchart LR
 |---|---|
 | Language | TypeScript 7.0 (ES2023, ES modules), HTML and CSS |
 | UI | React 19, Tailwind CSS 4 (Vite plugin), lucide-react icons |
-| 3D plant | Three.js 0.165, loaded from the jsDelivr CDN inside `public/weather-plant-lab.html` (procedural geometry, no model files) |
+| 3D plant | Three.js 0.165, loaded from the jsDelivr CDN with integrity hashes, by the modules in `public/plant/` (procedural geometry, no model files) |
 | Build | Vite 8 with `@vitejs/plugin-react` |
 | Tests | Vitest 5 (Node environment) |
-| Lint | oxlint (react and typescript plugins) |
+| Lint | oxlint (react and typescript plugins), TypeScript `strict` |
 | Validation | Zod (AI insight schema) |
 | Runtime | Node 24 (the local API server runs `.ts` files directly) |
 
@@ -120,36 +149,52 @@ flowchart LR
 | Shared reports | Upstash Redis through its REST API (sorted sets), or in-memory when not configured |
 | Hosting and bot defence | Vercel (static site plus serverless functions) and Vercel BotID |
 
-Runtime dependencies: `react`, `react-dom`, `tailwindcss`, `@tailwindcss/vite`, `botid`, `lucide-react`, `zod`.
+Runtime dependencies: `react`, `react-dom`, `@tailwindcss/vite`, `botid`, `lucide-react`, `zod`. Build and test tools (Vite, TypeScript, `tailwindcss`, Vitest, oxlint) are dev dependencies.
 
 ## Project layout
 
 ```
 api/                  Vercel entry points (two lines each, call server/vercel.ts)
 server/
-  app.ts              Router and handlers
-  http.ts             JSON helpers, CORS, body parsing, client IP
+  app.ts              Router: one table of routes, small read handlers
+  askRoutes.ts        Typed and spoken questions, reports (bot-protected routes)
+  http.ts             JSON helpers, body size cap, trusted client IP
+  validate.ts         Coordinate, audio type and base64 checks
   botGuard.ts         Vercel BotID check (fails closed)
-  limits.ts           Per-IP and daily rate limits (Redis, fail open)
+  limits.ts           Per-IP, daily and upstream rate limits (keyed IP hash, in-memory fallback)
   geo.ts              Place search and location resolve
-  telemetry.ts        Open-Meteo fetch, AQI, plant regime, recommendations, cache
+  openMeteo.ts        Open-Meteo client: typed readings, no invented values
+  telemetry.ts        Builds the payload: AQI, plant scene, heat and fog advice, AI wording
+  advice.ts           Heat routine, indoor tips, impact ledger
+  cache.ts            Small TTL cache
   insight.ts, llm.ts  Provider fallback for AI text (Claude, Gemini)
   ask.ts              Question handling, safety floor, prompt, answer post-processing
   assistant.ts        Adds season and neighbourhood context, files voice reports
   speech.ts           Gemini speech to text and text to speech
-  community.ts        Report model, grid, radius, summary, rate limit
+  community.ts        Report model, grid, radius, summary
   store.ts            Upstash REST client with in-memory fallback
   index.ts            Local server on port 3001
+  *.test.ts           Route, validation, rate-limit, Open-Meteo and header tests
 src/
-  App.tsx             Page orchestration and data loading
-  components/         LocationBar, PlantVoice, LivingStatusCapsule, BentoCards,
-                      AqiRadar (pollution numbers), InversionTimeline,
+  App.tsx             Page layout only
+  hooks/              usePlace, useLiveAir, useNearby, usePlantFrame
+  components/         LocationBar, PlantVoice, PlantStage, DetailsPanel, LoadStatus,
+                      LivingStatusCapsule, BentoCards, AqiRadar, InversionTimeline,
                       NeighbourhoodCard, CitizenReportModal, ErrorBoundary
   utils/              Pure logic: cpcbAqi, plantRegime, weatherCode, mixingWindows, healthRisks, askRules,
-                      season, lowEmission, security, airQualityAdvice, recordSpeech, ...
+                      season, lowEmission, security, airQualityAdvice, dayView, recordSpeech, ...
   tests/              Vitest suites
-public/weather-plant-lab.html   The 3D plant (standalone page, embed mode)
-docs/screenshots/               README images
+public/
+  weather-plant-lab.html   The 3D plant page: no controls, shown only inside the app (markup plus one import map)
+  plant/                   Its ES modules and CSS: stage, regimes/, blend, stems, fog, messages, ...
+  favicon.svg, robots.txt, .well-known/security.txt
+docs/
+  screenshots/             README images
+  captcha-removed/         The removed hCaptcha code and REINSTATE.md (how to put it back)
+  SECURITY_PLAN.md         Security design notes
+.github/                   CI workflow, Dependabot, CODEOWNERS, issue and pull request templates
+AGENTS.md                  Engineering rules for contributors and coding agents
+CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, CHANGELOG.md, LICENSE
 ```
 
 ## End-to-end flows
@@ -159,8 +204,8 @@ docs/screenshots/               README images
 1. `App` posts to `/api/location/resolve`. The server returns the caller's IP location, or New Delhi.
 2. For the chosen place the app fetches `/api/weather/live` and `/api/community/nearby` in parallel.
 3. The server fetches Open-Meteo (pollutants, temperature, humidity, wind, rain, weather code, visibility and hourly boundary-layer heights), computes the AQI, picks the plant scene, builds the recommendations and asks the AI for the plant's sentence and advice (rule-based text if no AI answers). It caches the result for 15 minutes.
-4. The page stays invisible until the plant iframe reports `PLANT_READY` and the data has arrived (8 second cap), then fades in. The app tells the plant which regime to show with `postMessage({type: 'SET_REGIME', regimeIndex})`, and the plant answers with `{type: 'REGIME_BG', bg}` so the page background follows the scene colour. Messages are accepted only from the plant iframe.
-5. If the API is unreachable, five built-in cities (Delhi, Honolulu, London, Salt Lake City, Beijing) still render from stored values.
+4. The header and search bar paint at once. The 3D plant iframe starts loading one frame after the air data has arrived, so it cannot delay the text, and it fades in when it reports `PLANT_READY` (which it sends only after its first rendered frame; 8 second cap). The app tells the plant which regime to show with `postMessage({type: 'SET_REGIME', regimeIndex})`, and the plant answers with `{type: 'REGIME_BG', bg}` so the page background follows the scene colour. Messages are accepted only from the plant iframe.
+5. If the API is unreachable, the app says so and offers "Try again". It never shows a made-up scene.
 
 **Voice question**
 
@@ -178,7 +223,7 @@ The form sends only the category and your coordinates. The server rounds coordin
 
 ## API reference
 
-All responses are JSON. CORS allows any origin. Protected routes return `403` if BotID flags the client as a bot.
+All responses are JSON. The API is same-origin only and sends no CORS headers. Only GET, HEAD and POST are accepted (plus `OPTIONS`, which answers with 204). Protected routes return `403` if BotID flags the client as a bot.
 
 | Endpoint | Purpose | Notes |
 |---|---|---|
@@ -207,10 +252,15 @@ Response bodies and status codes are in `server/app.ts`.
 
 ## Security and privacy
 
+- **Captcha (removed for now):** the hCaptcha gate is out of the app while it is tested. The original code is saved in `docs/captcha-removed/`, with steps to restore it in `REINSTATE.md`.
 - **Bot defence:** Vercel BotID protects the voice, ask and report routes. A plain script request is refused; a real browser passes without a puzzle. This is automated detection, not a visible CAPTCHA.
-- **Rate limits:** deliberately generous so reviewers and testers on a shared network are not blocked: 60 questions per minute per IP, 120 weather and 120 search requests per minute per IP, and a shared cap of 5,000 questions per day for the whole demo. Reports are limited to 3 per hour per person. Counters live in Redis (hashed IPs, one-minute windows) and fail open, so a limiter outage never blocks real visitors.
+- **Rate limits:** deliberately generous so reviewers and testers on a shared network are not blocked: 60 questions per minute per IP, 120 weather, search and neighbourhood requests per minute per IP, and a shared cap of 5,000 questions per day for the whole demo. Reports are limited to 3 per hour per person, and a map cell keeps at most 200 reports. Counters live in Redis (keyed-hash IPs, fixed windows). If Redis is unreachable, a per-instance counter keeps the limits in force instead of switching them off.
+- **Real client IP only:** the limiter reads the platform-set `x-vercel-forwarded-for`, never a caller-supplied `X-Forwarded-For`, and rejects anything that is not an IP address.
+- **Upstream protection:** coordinates are rounded to 2 decimals, results are cached, and one global hourly cap on uncached weather fetches protects the free Open-Meteo quota.
+- **Request hygiene:** 600 KB body cap, audio limited to 400 KB of base64 and an audio MIME allow-list, coordinates range-checked, text inputs length-capped, GET and POST only, no CORS (same-origin app), `no-store` on API replies.
+- **Security headers:** a strict content-security policy (no inline or eval scripts; the one inline import map is pinned by hash and the CDN modules by integrity hash), HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy` on every response. The page and the plant iframe check message origins.
 - **Secrets:** API keys exist only as Vercel environment variables and in a git-ignored local `.env`. They are never in the repository, and the deployment is not linked to the public GitHub repository.
-- **Privacy:** no accounts. Reports store only a category, a random id, a timestamp and coordinates rounded to about 1 km, and the IP is kept only as a one-way hash for the rate limit. Lifestyle notes stay in the browser.
+- **Privacy:** no accounts. Reports store only a category, a random id, a timestamp and coordinates rounded to about 1 km, and the IP is kept only as a salted, keyed hash for the rate limit. Lifestyle notes stay in the browser.
 - **Input handling:** user text is length-limited, scanned and HTML-escaped; the UI renders text through React, which escapes output.
 
 ## Configuration
@@ -221,6 +271,7 @@ Copy `.env.example` to `.env`.
 |---|---|
 | `ANTHROPIC_API_KEY` | Claude for answers and the plant's sentence |
 | `GEMINI_API_KEY` | Gemini for voice, and as a second text provider |
+| `IP_HASH_SALT` | Secret salt for the IP hash used by rate limits |
 | `LLM_PRIMARY` | `claude` puts Claude first; unset puts Gemini first |
 | `ANTHROPIC_MODEL`, `GEMINI_MODEL`, `GEMINI_STT_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_VOICE` | Optional overrides |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`) | Shared reports. Without them, reports live in server memory and are not shared between serverless instances |
@@ -243,12 +294,18 @@ BotID reports every request as human in local development.
 ## Test and quality checks
 
 ```bash
-npm run verify    # tsc -b (app, server and api) then vitest
-npm run lint      # oxlint
+npm run verify    # tsc -b (strict), oxlint, then vitest
+npm run lint      # oxlint on src, server, api and the plant modules
+npm run coverage  # vitest with a coverage gate (fails if coverage drops)
 npm run build     # type-check and production build
 ```
 
-There are 53 unit tests covering the AQI maths, advice bands, the plant-scene rules, weather codes, the hourly mixing schedule, health rules, safety limits and profile inference, season logic, CO2 savings, location matching, the AI insight schema and the input sanitiser. Server routes and UI components are tested by hand against the live site, not by automated tests.
+There are 491 automated tests in 61 files, with about 99% statement, 95% branch and 99% line coverage. `npm run coverage` fails if statements fall below 98%, branches below 94%, functions below 98% or lines below 99% (set in `vite.config.ts`).
+
+- **Pure logic** (`src/utils`, `src/tests`): the AQI maths (CPCB and US EPA, including the gaps between breakpoints), advice bands, plant-scene rules, the hourly mixing schedule, heat and day-view rules, health rules, season logic and the input sanitiser.
+- **React** (`src/tests`, jsdom and Testing Library): every component and hook, including keyboard focus in dialogs, live regions, the voice flow (recording, server audio, browser speech, errors) and the plant starting only after the page content is ready.
+- **Server** (`server/*.test.ts`): the real request handler with fake requests and a stubbed `fetch`: routing, input validation, body and audio limits, rate limiting, the report flow, the Open-Meteo client, location resolving, AI answers and the content-security headers.
+- **Plant messaging** (`src/tests/plantMessages.test.ts`): the plant page applies weather only from its parent window and announces it is ready only after its first frame. The WebGL drawing itself is checked by eye in a browser.
 
 ## Deploy
 
@@ -271,3 +328,11 @@ The site runs on Vercel and is deployed from the command line (`vercel deploy --
 - The plant needs WebGL and loads Three.js from a CDN.
 - Voice needs a browser with microphone recording support and takes roughly ten seconds per answer.
 - Hindi, Bengali, Assamese and Nepali answers are supported by prompt but have had limited testing.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks to run before a pull request and the commit style. The engineering rules live in [AGENTS.md](AGENTS.md). Security problems go through [SECURITY.md](SECURITY.md), and everyone is expected to follow the [code of conduct](CODE_OF_CONDUCT.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE)

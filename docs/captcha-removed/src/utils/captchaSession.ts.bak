@@ -1,0 +1,44 @@
+const KEY = 'verdair.captcha.until';
+const SESSION_MS = 12 * 60 * 60 * 1000;
+
+/** A hint that a captcha was solved recently. The server cookie is what actually grants access. */
+export function hasCaptchaHint(now = Date.now()): boolean {
+  try {
+    return Number(localStorage.getItem(KEY)) > now;
+  } catch {
+    return false;
+  }
+}
+
+export function rememberCaptcha(now = Date.now()): void {
+  try {
+    localStorage.setItem(KEY, String(now + SESSION_MS));
+  } catch {
+    /* private mode: the visitor solves it again next visit */
+  }
+}
+
+export function forgetCaptcha(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* nothing stored */
+  }
+}
+
+let ask: (() => Promise<void>) | null = null;
+
+export function onCaptchaNeeded(handler: (() => Promise<void>) | null): void {
+  ask = handler;
+}
+
+/** Fetch for /api routes. When the server asks for a captcha again, the visitor solves it and the call is retried once. */
+export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Response> {
+  const res = await fetch(...args);
+  if (res.status !== 401 || !ask) return res;
+  const body = (await res.clone().json().catch(() => null)) as { captcha?: boolean } | null;
+  if (!body?.captcha) return res;
+  forgetCaptcha();
+  await ask();
+  return fetch(...args);
+}
