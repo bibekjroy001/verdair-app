@@ -12,20 +12,18 @@ node_modules/
 .pnp
 .pnp.js
 
-# Build Outputs
+# Build outputs
 dist/
 dist-ssr/
 build/
 coverage/
 
-# Environment Variables
+# Environment variables (only .env.example is committed)
 .env
-.env.local
-.env.*.local
-*.env
-.env*
+.env.*
+!.env.example
 
-# Editor & System
+# Editor and system
 .vscode/*
 !.vscode/extensions.json
 .idea/
@@ -37,10 +35,9 @@ Thumbs.db
 *.sln
 *.sw?
 .vite/
+
+# Vercel
 .vercel/
 
-.vercel
-
-!.env.example
-
+# Local clone of the public repository
 /GitHub/

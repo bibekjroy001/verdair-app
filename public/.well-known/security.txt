@@ -1,0 +1,5 @@
+Contact: https://github.com/bibekjroy001/verdair-app/security/advisories/new
+Expires: 2027-11-28T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://verdair.vercel.app/.well-known/security.txt
+Policy: https://github.com/bibekjroy001/verdair-app/blob/main/SECURITY.md
