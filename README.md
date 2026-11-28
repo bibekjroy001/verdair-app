@@ -1,8 +1,16 @@
-# AeroGuard AI
+# Verdair
 
 A talking plant that shows how clean the air is for any city in the world and answers spoken questions about air and health.
 
-Live: https://aeroguard-ai-theta.vercel.app
+Live: https://verdair.vercel.app
+
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/01-home.jpg" width="32%" alt="Home" />
+  <img src="docs/screenshots/02-details.jpg" width="32%" alt="Details" />
+  <img src="docs/screenshots/03-report.jpg" width="32%" alt="Report form" />
+</p>
 
 ## What it does
 - **Search any city** (Open-Meteo plus OpenStreetMap, so states and regions work too). Live PM2.5, PM10, NO2, CO, temperature, humidity and wind come from Open-Meteo.
@@ -18,6 +26,7 @@ Live: https://aeroguard-ai-theta.vercel.app
 ## How the AI is kept honest
 - Claude only sees numbers the server fetched for that city, never numbers from the browser.
 - Safety limits are fixed in code (`src/utils/askRules.ts`). The AI can make a verdict stricter, never looser. The profile (child, elderly, asthma, runner) is read from the spoken question.
+- Voice, typed questions and reports are protected by Vercel BotID, so scripts and bots are refused while real browsers pass without a puzzle.
 - Questions pass a prompt-injection filter (`src/utils/security.ts`), are length-limited and rate-limited.
 - If the AI is unavailable, rule-based advice is used and labelled as such.
 

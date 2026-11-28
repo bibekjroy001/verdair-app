@@ -41,7 +41,7 @@ const PRESETS: Record<string, Omit<Place, 'id'>> = {
 export const DEFAULT_PLACE: Place = { id: 'delhi', ...PRESETS.delhi };
 
 const MAX_RESULTS = 6;
-const OSM_AGENT = 'AeroGuard/1.0 (air quality app)';
+const OSM_AGENT = 'Verdair/1.0 (air quality app)';
 
 const isMajorPlace = (r: GeoResult) => !!r.population || /^(PPLC|PPLA\d?|ADM\d)$/.test(r.feature_code ?? '');
 

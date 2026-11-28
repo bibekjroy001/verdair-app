@@ -6,5 +6,5 @@ const PORT = 3001;
 const server = createServer(handleRequest);
 
 server.listen(PORT, () => {
-  console.log(`[AeroGuard Server] Running on http://127.0.0.1:${PORT}`);
+  console.log(`[Verdair Server] Running on http://127.0.0.1:${PORT}`);
 });

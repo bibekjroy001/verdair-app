@@ -58,7 +58,7 @@ export function sanitizeAndGuardPrompt(input: string, maxLength: number = 800): 
   if (detected.length >= 2 || detected.includes('chatml_injection') || detected.includes('xss_script')) {
     threatLevel = 'BLOCKED';
     isSafe = false;
-    sanitized = '[Input blocked by AeroGuard Security Guard: Prompt injection or malicious syntax detected]';
+    sanitized = '[Input blocked by Verdair Security Guard: Prompt injection or malicious syntax detected]';
   } else if (detected.length === 1) {
     threatLevel = 'SUSPICIOUS';
     isSafe = true;
