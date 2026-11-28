@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { parse as parseUrl } from 'node:url';
-import { rateLimited } from './ask.ts';
 import { isBlockedBot } from './botGuard.ts';
+import { dailyAiBudgetSpent, tooManyRequests } from './limits.ts';
 import { runAssistant } from './assistant.ts';
 import { nearbySummary, submitReport } from './community.ts';
 import { DEFAULT_PLACE, resolvePlace, searchPlaces } from './geo.ts';
@@ -25,7 +25,8 @@ const NOT_HUMAN = { error: 'Could not verify that you are human. Please reload t
 async function handleAsk(req: IncomingMessage, res: ServerResponse, spoken: boolean) {
   if (await isBlockedBot(req)) return sendJson(res, 403, NOT_HUMAN);
   const ip = clientIp(req);
-  if (rateLimited(ip)) return sendJson(res, 429, { error: 'Too many questions. Try again in a minute.' });
+  if (await tooManyRequests('ai', ip)) return sendJson(res, 429, { error: 'Too many questions. Please try again in a minute.' });
+  if (await dailyAiBudgetSpent()) return sendJson(res, 429, { error: 'The demo has reached its daily question limit. Please try again tomorrow.' });
   if (spoken && !speechConfigured()) return sendJson(res, 503, { error: 'Voice is not set up on this server yet.' });
   const body = await readBody(req, res);
   if (!body) return;
@@ -87,6 +88,7 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     const post = req.method === 'POST';
 
     if (pathname === '/api/location/search') {
+      if (await tooManyRequests('search', clientIp(req))) return sendJson(res, 429, { error: 'Too many searches. Please try again in a minute.' });
       return sendJson(res, 200, { results: await searchPlaces(String(query.q ?? '')) });
     }
 
@@ -98,6 +100,7 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
 
     if (pathname === '/api/weather/live') {
       if (await isBlockedBot(req)) return sendJson(res, 403, NOT_HUMAN);
+      if (await tooManyRequests('weather', clientIp(req))) return sendJson(res, 429, { error: 'Too many requests. Please try again in a minute.' });
       const lat = Number(query.lat ?? DEFAULT_PLACE.lat);
       const lon = Number(query.lon ?? DEFAULT_PLACE.lon);
       if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return sendJson(res, 400, { error: 'Invalid coordinates.' });

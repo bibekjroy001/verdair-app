@@ -86,15 +86,6 @@ function trimToSentence(text: string, max: number): string {
   return cut.slice(0, Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.')) + 1) || cut;
 }
 
-const hits = new Map<string, number[]>();
-export function rateLimited(ip: string, max = 8, windowMs = 60_000): boolean {
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < windowMs);
-  recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > max;
-}
-
 const decode = (s: string) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 const clean = (value: unknown, max: number): string => {
