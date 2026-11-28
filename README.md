@@ -258,3 +258,7 @@ The site runs on Vercel and is deployed from the command line (`vercel deploy --
 - The plant needs WebGL and loads Three.js from a CDN.
 - Voice needs a browser with microphone recording support and takes roughly ten seconds per answer.
 - Hindi, Bengali, Assamese and Nepali answers are supported by prompt but have had limited testing.
+
+## Roadmap
+
+A camera mode that lets the plant see fog, haze and smoke and compare it with the live data is planned. See [docs/CAMERA_PLAN.md](docs/CAMERA_PLAN.md).
