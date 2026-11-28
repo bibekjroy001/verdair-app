@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Wind, MapPin, Key, ShieldCheck, Sun, Moon, Radio, RefreshCw, Search, Navigation, Check, Loader2, ChevronDown } from 'lucide-react';
+import { Wind, MapPin, ShieldCheck, Sun, Moon, RefreshCw, Search, Navigation, Settings, Loader2, ChevronDown, Check } from 'lucide-react';
 import { PRESET_LOCATIONS, searchLocationsWorldwide, createDeviceCoordsLocation } from '../services/openMeteoService';
 import type { LocationPreset } from '../services/openMeteoService';
 import { getStoredApiKeys, saveApiKeys } from '../services/aiService';
@@ -232,43 +232,33 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Action Utilities */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <div
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
-                isLiveOrCached === 'live'
-                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-black/[0.04] dark:bg-white/[0.06] border-black/[0.05] dark:border-white/[0.07] text-slate-600 dark:text-zinc-400'
-              }`}
-            >
-              <Radio className="w-3 h-3 text-emerald-500 animate-pulse" />
-              <span>{isLiveOrCached === 'live' ? 'Live Telemetry' : 'Cached'}</span>
-            </div>
-
             <button
               type="button"
               onClick={onRefresh}
               disabled={isRefreshing}
-              aria-label="Refresh telemetry"
-              className="p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-slate-700 dark:text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              aria-label="Refresh air quality"
+              className="p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-slate-700 dark:text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-500' : ''}`} />
             </button>
 
             <button
               type="button"
-              onClick={openKeyModal}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-xs font-medium text-slate-800 dark:text-zinc-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              onClick={onToggleDarkMode}
+              className="p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-slate-700 dark:text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+              aria-label="Toggle dark mode"
             >
-              <Key className="w-3.5 h-3.5 text-blue-500" />
-              <span className="hidden md:inline">AI Engine</span>
+              {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-700" />}
             </button>
 
             <button
               type="button"
-              onClick={onToggleDarkMode}
-              className="p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-slate-700 dark:text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-              aria-label="Toggle dark mode"
+              onClick={openKeyModal}
+              title={`Settings (${isLiveOrCached === 'live' ? 'Live Telemetry' : 'Cached'})`}
+              className="p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-slate-700 dark:text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+              aria-label="AI Engine Settings"
             >
-              {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-700" />}
+              <Settings className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
             </button>
           </div>
         </div>
