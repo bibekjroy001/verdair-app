@@ -1,65 +1,71 @@
 import React, { useState } from 'react';
-import type { InversionAnalysis, HourlyAtmosphericProfile } from '../utils/inversionEngine';
+import type { DaySchedule, HourSlot } from '../utils/mixingWindows';
 import { CARD, CARD_TITLE, FOCUS } from './ui';
 
-const ACTION_LABEL: Record<HourlyAtmosphericProfile['recommendedOutdoorAction'], string> = {
+const ACTION_LABEL: Record<HourSlot['action'], string> = {
   BEST_TIME: 'Good time to open windows',
   ACCEPTABLE: 'Okay to air out briefly',
   LIMIT: 'Keep windows mostly closed',
   AVOID: 'Keep windows closed',
 };
 
-const MAX_MIXING_HEIGHT = 1500;
+const MIN_SCALE_M = 1500;
+const SEVERE_AQI = 200;
 
-function barColor(h: HourlyAtmosphericProfile): string {
-  if (h.isMorningTrap) return 'bg-amber-500';
-  if (h.isSolarWindow) return 'bg-emerald-500';
+function barColor(s: HourSlot): string {
+  if (s.trap) return 'bg-amber-500';
+  if (s.best) return 'bg-emerald-500';
   return 'bg-zinc-300 dark:bg-zinc-600';
 }
 
-const SEVERE_AQI = 200;
+interface Props {
+  schedule: DaySchedule;
+  aqi: number;
+  winter: boolean;
+}
 
-export const InversionTimeline: React.FC<{ inversion: InversionAnalysis; aqi: number; winter: boolean }> = ({ inversion, aqi, winter }) => {
-  const { hourlyTimeline, currentHour, summaryAdvisory } = inversion;
+export const InversionTimeline: React.FC<Props> = ({ schedule, aqi, winter }) => {
+  const { slots, currentHour, summary } = schedule;
   const [selected, setSelected] = useState(currentHour);
-  const hour = hourlyTimeline[selected] ?? hourlyTimeline[currentHour];
-  const summary = aqi > SEVERE_AQI ? 'Air is unhealthy all day. The bars show when it is least bad.' : summaryAdvisory;
-  const actionLabel = (h: HourlyAtmosphericProfile) =>
-    aqi > SEVERE_AQI ? 'Keep windows closed' : ACTION_LABEL[h.recommendedOutdoorAction];
+  const slot = slots[selected] ?? slots[currentHour];
+  const scale = Math.max(MIN_SCALE_M, ...slots.map((s) => s.heightMeters));
+  const severe = aqi > SEVERE_AQI;
+  const actionLabel = (s: HourSlot) => (severe ? 'Keep windows closed' : ACTION_LABEL[s.action]);
 
   return (
     <section aria-labelledby="hourly-title" className={CARD}>
       <h3 id="hourly-title" className={CARD_TITLE}>Hourly forecast</h3>
-      {winter && aqi > 100 && <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">Winter smog season: cold nights trap smoke near the ground, so mornings are the worst.</p>}
-      <p className="text-sm text-zinc-700 dark:text-zinc-300">{summary}</p>
+      {winter && aqi > 100 && (
+        <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">Winter smog season: cold nights trap smoke near the ground, so mornings are the worst.</p>
+      )}
+      <p className="text-sm text-zinc-700 dark:text-zinc-300">
+        {severe ? 'Air is unhealthy all day. The bars show when it is least bad.' : summary}
+      </p>
 
       <div className="mt-3 grid grid-cols-24 gap-1 h-28 items-end">
-        {hourlyTimeline.map((item) => {
-          const height = Math.max(14, Math.round((item.mixingHeightMeters / MAX_MIXING_HEIGHT) * 100));
-          return (
-            <button
-              key={item.hour}
-              type="button"
-              onClick={() => setSelected(item.hour)}
-              aria-pressed={item.hour === selected}
-              aria-label={`${item.timeLabel}: ${actionLabel(item)}`}
-              className={`h-full flex items-end rounded-sm ${FOCUS}`}
-            >
-              <span
-                style={{ height: `${height}%` }}
-                className={`w-full rounded-t-sm ${barColor(item)} ${item.hour === selected ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`}
-              />
-            </button>
-          );
-        })}
+        {slots.map((s) => (
+          <button
+            key={s.hour}
+            type="button"
+            onClick={() => setSelected(s.hour)}
+            aria-pressed={s.hour === selected}
+            aria-label={`${s.timeLabel}: ${actionLabel(s)}`}
+            className={`h-full flex items-end rounded-sm ${FOCUS}`}
+          >
+            <span
+              style={{ height: `${Math.max(14, Math.round((s.heightMeters / scale) * 100))}%` }}
+              className={`w-full rounded-t-sm ${barColor(s)} ${s.hour === selected ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`}
+            />
+          </button>
+        ))}
       </div>
       <div className="mt-1 flex justify-between text-xs text-zinc-700 dark:text-zinc-400" aria-hidden="true">
         <span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span>
       </div>
 
       <p className="mt-3 text-sm text-zinc-800 dark:text-zinc-100" aria-live="polite">
-        <span className="font-semibold">{hour.timeLabel}{hour.hour === currentHour ? ' (now)' : ''}:</span>{' '}
-        {actionLabel(hour)}
+        <span className="font-semibold">{slot.timeLabel}{slot.hour === currentHour ? ' (now)' : ''}:</span> {actionLabel(slot)}
+        <span className="text-zinc-600 dark:text-zinc-400"> &middot; air mixes up to {slot.heightMeters} m</span>
       </p>
       <p className="mt-1 text-xs text-zinc-700 dark:text-zinc-400">
         <span className="inline-block w-2 h-2 rounded-sm bg-emerald-500 mr-1" aria-hidden="true" />Best hours

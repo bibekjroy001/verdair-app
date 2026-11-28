@@ -1,13 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { parse as parseUrl } from 'node:url';
 import { isBlockedBot } from './botGuard.ts';
-import { dailyAiBudgetSpent, tooManyRequests } from './limits.ts';
+import { dailyAiBudgetSpent, insightAllowed, tooManyRequests } from './limits.ts';
 import { runAssistant } from './assistant.ts';
 import { nearbySummary, submitReport } from './community.ts';
 import { DEFAULT_PLACE, resolvePlace, searchPlaces } from './geo.ts';
 import { clientIp, readObject, sendJson, sendPreflight } from './http.ts';
 import { speechConfigured, synthesize, transcribe } from './speech.ts';
-import { buildAskFacts, fetchTelemetry } from './telemetry.ts';
+import { buildAskFacts, fetchTelemetry, UpstreamError } from './telemetry.ts';
 
 type Body = Record<string, unknown>;
 
@@ -99,13 +99,12 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     }
 
     if (pathname === '/api/weather/live') {
-      if (await isBlockedBot(req)) return sendJson(res, 403, NOT_HUMAN);
       if (await tooManyRequests('weather', clientIp(req))) return sendJson(res, 429, { error: 'Too many requests. Please try again in a minute.' });
       const lat = Number(query.lat ?? DEFAULT_PLACE.lat);
       const lon = Number(query.lon ?? DEFAULT_PLACE.lon);
       if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return sendJson(res, 400, { error: 'Invalid coordinates.' });
       const name = String(query.name || 'Active Airshed');
-      return sendJson(res, 200, { location: { name, lat, lon }, ...(await fetchTelemetry(lat, lon)) });
+      return sendJson(res, 200, { location: { name, lat, lon }, ...(await fetchTelemetry(lat, lon, await insightAllowed(clientIp(req)))) });
     }
 
     if (pathname === '/api/ask' && post) return await handleAsk(req, res, false);
@@ -120,8 +119,11 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     if (pathname === '/api/community/report' && post) return await handleReport(req, res);
 
     return sendJson(res, 404, { error: 'Not Found' });
-  } catch {
-    if (!res.headersSent) sendJson(res, 500, { error: 'Internal Server Error' });
-    else res.end();
+  } catch (err) {
+    if (err instanceof UpstreamError) console.warn('[upstream]', err.message);
+    if (!res.headersSent) {
+      if (err instanceof UpstreamError) sendJson(res, 502, { error: 'Live air data is temporarily unavailable. Please try again.' });
+      else sendJson(res, 500, { error: 'Internal Server Error' });
+    } else res.end();
   }
 }

@@ -9,8 +9,9 @@ import { NeighbourhoodCard, type Nearby } from './components/NeighbourhoodCard';
 import { PlantVoice } from './components/PlantVoice';
 import type { LivePayload, Place } from './types';
 import { toReading } from './utils/airReading';
-import { computeDiurnalBoundaryLayer } from './utils/inversionEngine';
+import { buildSchedule } from './utils/mixingWindows';
 import { offlinePayload } from './utils/offlineFallback';
+import { REGIME } from './utils/plantRegime';
 import { seasonInfo } from './utils/season';
 
 const FALLBACK_PLACE: Place = { name: 'New Delhi', lat: 28.6139, lon: 77.209 };
@@ -22,7 +23,7 @@ const CURRENT_MONTH = new Date().getMonth();
 interface Live {
   payload: LivePayload;
   source: string;
-  updatedAt: Date;
+  name: string;
 }
 
 async function fetchLive(place: Place): Promise<LivePayload | null> {
@@ -38,6 +39,7 @@ export default function App() {
   const [place, setPlaceState] = useState<Place | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [nearby, setNearby] = useState<Nearby | null>(null);
@@ -45,12 +47,13 @@ export default function App() {
   const [backdrop, setBackdrop] = useState(DEFAULT_BACKDROP);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const ready = plantReady && live !== null;
+  const ready = plantReady && (live !== null || loadFailed);
   const winter = place ? seasonInfo(place.lat, place.lon, CURRENT_MONTH).winter : false;
   const regimeIndex = live?.payload.plantState.regimeIndex ?? 1;
 
   const setPlace = useCallback((next: Place) => {
     setPlaceState(next);
+    setLoadFailed(false);
     setIsLoading(true);
     setNearby(null);
   }, []);
@@ -77,7 +80,8 @@ export default function App() {
     fetchLive(place).then((server) => {
       if (cancelled) return;
       const payload = server ?? offlinePayload(place);
-      if (payload) setLive({ payload, source: server?.insightSource ?? 'rules', updatedAt: new Date() });
+      setLive(payload ? { payload, source: server?.insightSource ?? 'rules', name: place.name } : null);
+      setLoadFailed(!payload);
       setIsLoading(false);
     });
     return () => {
@@ -110,7 +114,7 @@ export default function App() {
   useEffect(syncPlant, [syncPlant]);
 
   const reading = live ? toReading(live.payload) : null;
-  const inversion = reading ? computeDiurnalBoundaryLayer(reading.aqi) : null;
+  const schedule = live ? buildSchedule(live.payload.mixingHeights, live.payload.atmosphere.localHour) : null;
 
   return (
     <div
@@ -138,15 +142,16 @@ export default function App() {
           </div>
         </PlantVoice>
 
-        {live && reading && inversion ? (
+        {live && reading ? (
           <>
             <LivingStatusCapsule
               plantState={live.payload.plantState}
               aqi={reading.aqi}
               temp={reading.temp}
-              updatedAt={live.updatedAt}
+              observedAt={live.payload.atmosphere.observedAt}
               isLoading={isLoading}
-              locationName={place?.name ?? ''}
+              locationName={live.name}
+              condition={live.payload.atmosphere.condition}
             />
             <TodayCard routine={live.payload.recommendations.routine} />
 
@@ -167,7 +172,7 @@ export default function App() {
                 <DetailCards indoorHacks={live.payload.recommendations.indoorHacks} impactLedger={live.payload.recommendations.impactLedger} winter={winter} />
                 <AqiRadar reading={reading} />
                 <NeighbourhoodCard nearby={nearby} onReport={() => setIsReportOpen(true)} />
-                <InversionTimeline inversion={inversion} aqi={reading.aqi} winter={winter} />
+                {schedule && <InversionTimeline schedule={schedule} aqi={reading.aqi} winter={winter && live.payload.plantState.regimeIndex !== REGIME.DUST} />}
                 <p className="text-xs text-zinc-600 dark:text-zinc-400 text-center">
                   Readings from Open-Meteo. Advice is {live.source === 'rules' ? 'rule-based' : 'written by AI'}.
                 </p>
@@ -175,7 +180,14 @@ export default function App() {
             )}
           </>
         ) : (
-          <p role="status" className="sr-only">Reading the air around you</p>
+          <div role="status" className={loadFailed ? 'mt-8 px-4 text-center max-w-xl' : 'sr-only'}>
+            <p className="text-lg text-zinc-800 dark:text-zinc-100">{loadFailed ? `Live air data isn't available for ${place?.name ?? 'this place'} right now.` : 'Reading the air around you'}</p>
+            {loadFailed && place && (
+              <button type="button" onClick={() => setPlace({ ...place })} className="mt-3 px-4 py-2 rounded-full text-sm font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                Try again
+              </button>
+            )}
+          </div>
         )}
       </main>
 

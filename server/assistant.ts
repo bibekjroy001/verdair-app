@@ -21,9 +21,10 @@ const isLatin = (s: string) => !/[^\p{Script=Latin}\p{P}\p{N}\p{Z}\p{S}\s]/u.tes
 /** One entry point for typed and spoken questions: adds season and neighbourhood context, and files voice reports. */
 export async function runAssistant(input: AssistantInput): Promise<AskResult | { error: string }> {
   const { lat, lon } = input;
+  const dustEvent = input.facts.pm10 >= 150 && input.facts.pm10 > 3 * input.facts.pm25;
   const result = await answerQuestion(input.question, input.profile, input.language, input.facts, {
     lifestyle: input.lifestyle,
-    season: seasonInfo(lat, lon, new Date().getUTCMonth()).note,
+    season: dustEvent ? 'A dust storm is in progress: coarse dust (PM10) is far above fine dust. This is not winter smog.' : seasonInfo(lat, lon, new Date().getUTCMonth()).note,
     community: await nearbySummary(lat, lon),
   });
   if ('error' in result) return result;

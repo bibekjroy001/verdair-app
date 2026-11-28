@@ -140,7 +140,7 @@ src/
   components/         LocationBar, PlantVoice, LivingStatusCapsule, BentoCards,
                       AqiRadar (pollution numbers), InversionTimeline,
                       NeighbourhoodCard, CitizenReportModal, ErrorBoundary
-  utils/              Pure logic: cpcbAqi, inversionEngine, healthRisks, askRules,
+  utils/              Pure logic: cpcbAqi, plantRegime, weatherCode, mixingWindows, healthRisks, askRules,
                       season, lowEmission, security, airQualityAdvice, recordSpeech, ...
   tests/              Vitest suites
 public/weather-plant-lab.html   The 3D plant (standalone page, embed mode)
@@ -153,7 +153,7 @@ docs/screenshots/               README images
 
 1. `App` posts to `/api/location/resolve`. The server returns the caller's IP location, or New Delhi.
 2. For the chosen place the app fetches `/api/weather/live` and `/api/community/nearby` in parallel.
-3. The server fetches Open-Meteo, computes the AQI, picks the plant regime, builds the recommendations and asks the AI for the plant's sentence and advice (rule-based text if no AI answers). It caches the result for 15 minutes.
+3. The server fetches Open-Meteo (pollutants, temperature, humidity, wind, rain, weather code, visibility and hourly boundary-layer heights), computes the AQI, picks the plant scene, builds the recommendations and asks the AI for the plant's sentence and advice (rule-based text if no AI answers). It caches the result for 15 minutes.
 4. The page stays invisible until the plant iframe reports `PLANT_READY` and the data has arrived (8 second cap), then fades in. The app tells the plant which regime to show with `postMessage({type: 'SET_REGIME', regimeIndex})`, and the plant answers with `{type: 'REGIME_BG', bg}` so the page background follows the scene colour. Messages are accepted only from the plant iframe.
 5. If the API is unreachable, five built-in cities (Delhi, Honolulu, London, Salt Lake City, Beijing) still render from stored values.
 
@@ -179,7 +179,7 @@ All responses are JSON. CORS allows any origin. Protected routes return `403` if
 |---|---|---|
 | `GET /api/location/search?q=` | Up to 6 places | Presets, major places, OpenStreetMap, minor places; de-duplicated |
 | `POST /api/location/resolve` | GPS point or IP location | Falls back to New Delhi |
-| `GET /api/weather/live?lat&lon&name` | Telemetry, plant state, recommendations | BotID; 120 per minute per IP; coordinates validated; 15 minute cache |
+| `GET /api/weather/live?lat&lon&name` | Live conditions, plant scene, recommendations | 120 per minute per IP; coordinates validated; 15 minute cache; AI text for at most 30 new places per minute per IP and 4,000 per day, then rule-based text. Returns 502 if Open-Meteo has no data, never made-up numbers |
 | `POST /api/ask` | Typed question to the assistant | BotID; 60 per minute per IP and a shared 5,000 per day cap. Not used by the UI, which is voice only |
 | `POST /api/voice` | Audio in, spoken answer out | BotID; same limits; `503` if no Gemini key |
 | `GET /api/community/nearby?lat&lon` | Reports within 6 km, last 24 hours | |
@@ -190,8 +190,8 @@ Response bodies and status codes are in `server/app.ts`.
 ## Domain logic
 
 - **AQI** (`src/utils/cpcbAqi.ts`): piecewise-linear sub-indices for PM2.5, PM10, NO2 (µg/m³) and CO (mg/m³) using the Indian CPCB breakpoints; the AQI is the highest sub-index. It uses current readings against CPCB's 24-hour breakpoints and four pollutants only, so it approximates, but is not, the official index. Plain labels: Good, Fine, Moderate, Unhealthy, Very unhealthy, Hazardous.
-- **Plant regime** (`server/telemetry.ts`), first match wins: frost (≤1 °C), rain, severe smog (AQI above 250, or above 180 in the morning trap), haze (AQI above 150 or PM2.5 above 90), otherwise clear breeze. The plant file defines eight regimes; live data produces five of them.
-- **Hourly forecast** (`src/utils/inversionEngine.ts`): a fixed diurnal mixing-height model (morning inversion trap around 06:00 to 10:30, solar mixing window around 12:45 to 15:15). It describes the typical daily pattern, not a weather forecast.
+- **Plant scene** (`src/utils/plantRegime.ts`), first match wins, all from live Open-Meteo data: snow or 1 °C and below gives Freezing Frost; dust at 120 µg/m³ or more gives Dust Storm; a rain, drizzle or thunderstorm weather code (or any rainfall) gives Fresh Rain; AQI above 250 gives Morning Smog; a fog code or visibility under 1 km gives Heavy Fog; 35 °C and above gives Summer Heat; AQI above 150 or PM2.5 above 90 gives Smoky Haze; otherwise Clear Breeze. The plant's sentence never claims rain cleaned polluted air.
+- **Hourly forecast** (`src/utils/mixingWindows.ts`): built from Open-Meteo's real hourly boundary-layer heights for the place's local day. Shallow morning hours are the worst (pollution is trapped near the ground), deep afternoon hours are the best. The same schedule produces the best and worst times shown in "What to do today".
 - **Safety limits** (`src/utils/askRules.ts`): caution above AQI 100 and avoid above 200 for adults; caution above 50 and avoid above 150 for children, the elderly and people with asthma; caution above 100 and avoid above 150 for people exercising hard.
 - **Health risks** (`src/utils/healthRisks.ts`): rules for mosquito-borne disease (22 to 34 °C with humidity at 60% or more, or rain), water-borne disease (rain and 20 °C or more), heat illness (32 °C or more), flu and colds (15 °C or less and dry), cold stress, breathing problems (AQI above 150) and fungal infections.
 - **Season** (`src/utils/season.ts`): winter smog season is November to February north of 20°N, June to August south of 20°S, never in the tropics; October and November add crop-stubble burning for northern India.
@@ -200,7 +200,7 @@ Response bodies and status codes are in `server/app.ts`.
 
 ## Security and privacy
 
-- **Bot defence:** Vercel BotID protects the weather, voice, ask and report routes. A plain script request is refused; a real browser passes without a puzzle. This is automated detection, not a visible CAPTCHA.
+- **Bot defence:** Vercel BotID protects the voice, ask and report routes. A plain script request is refused; a real browser passes without a puzzle. This is automated detection, not a visible CAPTCHA.
 - **Rate limits:** deliberately generous so reviewers and testers on a shared network are not blocked: 60 questions per minute per IP, 120 weather and 120 search requests per minute per IP, and a shared cap of 5,000 questions per day for the whole demo. Reports are limited to 3 per hour per person. Counters live in Redis (hashed IPs, one-minute windows) and fail open, so a limiter outage never blocks real visitors.
 - **Secrets:** API keys exist only as Vercel environment variables and in a git-ignored local `.env`. They are never in the repository, and the deployment is not linked to the public GitHub repository.
 - **Privacy:** no accounts. Reports store only a category, a random id, a timestamp and coordinates rounded to about 1 km, and the IP is kept only as a one-way hash for the rate limit. Lifestyle notes stay in the browser.
@@ -241,7 +241,7 @@ npm run lint      # oxlint
 npm run build     # type-check and production build
 ```
 
-There are 41 unit tests covering the AQI maths, advice bands, the inversion model, health rules, safety limits and profile inference, season logic, CO2 savings, location matching, the AI insight schema and the input sanitiser. Server routes and UI components are tested by hand against the live site, not by automated tests.
+There are 46 unit tests covering the AQI maths, advice bands, the plant-scene rules, weather codes, the hourly mixing schedule, health rules, safety limits and profile inference, season logic, CO2 savings, location matching, the AI insight schema and the input sanitiser. Server routes and UI components are tested by hand against the live site, not by automated tests.
 
 ## Deploy
 
@@ -252,7 +252,7 @@ The site runs on Vercel and is deployed from the command line (`vercel deploy --
 - Air quality comes from Open-Meteo's modelled data, not ground sensors, so values can differ from local monitoring stations. If Open-Meteo returns partial data, defaults are used.
 - Disease answers are risks inferred from weather, region and month. They are not outbreak data.
 - Community reports are self-reported and unverified, and one network can be rate-limited together.
-- The 3D plant receives only a regime index from the app. Frost takes priority over smog when it is 1 °C or colder.
+- The 3D plant receives only a scene index from the app. Frost takes priority over everything when it is 1 °C or colder.
 - The plant needs WebGL and loads Three.js from a CDN.
 - Voice needs a browser with microphone recording support and takes roughly ten seconds per answer.
 - Hindi, Bengali, Assamese and Nepali answers are supported by prompt but have had limited testing.

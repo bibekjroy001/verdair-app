@@ -1,4 +1,4 @@
-import type { RoutineAdvice } from './utils/airQualityAdvice';
+import type { RoutineAdvice } from './utils/airQualityAdvice.ts';
 
 export interface Place {
   name: string;
@@ -29,7 +29,8 @@ export interface Recommendations {
 
 export interface LivePayload {
   cpcbAqi: number;
-  atmosphere: { pm25: number; pm10: number; no2: number; temp: number; humidity: number; windSpeed: number };
+  atmosphere: { pm25: number; pm10: number; no2: number; temp: number; humidity: number; windSpeed: number; localHour: number; condition: string; observedAt?: string };
+  mixingHeights: (number | null)[];
   plantState: PlantStatePayload;
   recommendations: Recommendations;
   insightSource?: string;

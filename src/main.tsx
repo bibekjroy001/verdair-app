@@ -15,7 +15,6 @@ createRoot(document.getElementById('root')!).render(
 
 initBotId({
   protect: [
-    { path: '/api/weather/live', method: 'GET' },
     { path: '/api/ask', method: 'POST' },
     { path: '/api/voice', method: 'POST' },
     { path: '/api/community/report', method: 'POST' },
