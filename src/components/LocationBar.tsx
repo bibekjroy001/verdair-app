@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, Compass, Loader2 } from 'lucide-react';
 import type { Place } from '../types';
 import { FOCUS } from './ui';
@@ -18,15 +18,8 @@ interface LocationBarProps {
   onSelectLocation: (place: Place) => void;
 }
 
-export const LocationBar: React.FC<LocationBarProps> = ({ currentLocationName, onSelectLocation }) => {
-  const [query, setQuery] = useState('');
+function useSuggestions(query: string): Suggestion[] {
   const [results, setResults] = useState<Suggestion[]>([]);
-  const [isOpen, setIsOpen] = useState(false);
-  const [isLocating, setIsLocating] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const suggestions = query.trim().length < MIN_QUERY ? [] : results;
 
   useEffect(() => {
     if (query.trim().length < MIN_QUERY) return;
@@ -36,7 +29,7 @@ export const LocationBar: React.FC<LocationBarProps> = ({ currentLocationName, o
         const res = await fetch(`/api/location/search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         if (!res.ok) return;
         const data = await res.json();
-        const items: Suggestion[] = (data.results ?? []).map((r: Suggestion & { lat: number; lon: number }) => ({ ...r }));
+        const items: Suggestion[] = data.results ?? [];
         setResults(items.slice(0, MAX_SUGGESTIONS));
       } catch {
         setResults([]);
@@ -48,13 +41,60 @@ export const LocationBar: React.FC<LocationBarProps> = ({ currentLocationName, o
     };
   }, [query]);
 
+  return query.trim().length < MIN_QUERY ? [] : results;
+}
+
+function useOutsideClick(ref: React.RefObject<HTMLElement | null>, onOutside: () => void) {
   useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setIsOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node)) onOutside();
     };
     document.addEventListener('mousedown', onMouseDown);
     return () => document.removeEventListener('mousedown', onMouseDown);
-  }, []);
+  }, [ref, onOutside]);
+}
+
+interface SuggestionListProps {
+  suggestions: Suggestion[];
+  activeIndex: number;
+  onChoose: (s: Suggestion) => void;
+}
+
+const SuggestionList: React.FC<SuggestionListProps> = ({ suggestions, activeIndex, onChoose }) => (
+  <div
+    id="location-suggestions"
+    role="listbox"
+    aria-label="City suggestions"
+    className="absolute top-full left-0 right-0 mt-2 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-2xl rounded-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-xl overflow-hidden py-1 z-50"
+  >
+    {suggestions.map((s, i) => (
+      <button
+        key={s.id}
+        id={`location-option-${i}`}
+        type="button"
+        role="option"
+        aria-selected={i === activeIndex}
+        onClick={() => onChoose(s)}
+        className={`w-full text-left px-4 py-2.5 flex items-center justify-between text-xs ${FOCUS} ${
+          i === activeIndex ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300' : 'hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80'
+        }`}
+      >
+        <span className="font-medium text-zinc-800 dark:text-zinc-200">{s.name}</span>
+        {s.country && <span className="text-zinc-600 dark:text-zinc-400 text-[11px]">{s.country}</span>}
+      </button>
+    ))}
+  </div>
+);
+
+export const LocationBar: React.FC<LocationBarProps> = ({ currentLocationName, onSelectLocation }) => {
+  const [query, setQuery] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const suggestions = useSuggestions(query);
+  const close = useCallback(() => setIsOpen(false), []);
+  useOutsideClick(containerRef, close);
 
   const choose = (s: Suggestion) => {
     onSelectLocation({ name: s.name, lat: s.lat, lon: s.lon });
@@ -76,17 +116,20 @@ export const LocationBar: React.FC<LocationBarProps> = ({ currentLocationName, o
     }
   };
 
-  const useMyLocation = async () => {
+  const locateMe = async () => {
+    if (isLocating) return;
     setIsLocating(true);
-    const place = (await gpsPlace()) ?? (await ipPlace()) ?? FALLBACK_PLACE;
-    onSelectLocation(place);
-    setIsLocating(false);
+    try {
+      onSelectLocation((await gpsPlace()) ?? (await ipPlace()) ?? FALLBACK_PLACE);
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   return (
     <div ref={containerRef} className="relative w-full max-w-md mx-auto z-40">
       <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/85 dark:bg-zinc-900/85 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] shadow-sm focus-within:ring-2 focus-within:ring-emerald-500">
-        <Search className="w-4 h-4 text-zinc-600 dark:text-zinc-400 shrink-0 ml-1" />
+        <Search aria-hidden="true" className="w-4 h-4 text-zinc-600 dark:text-zinc-400 shrink-0 ml-1" />
         <input
           type="text"
           role="combobox"
@@ -108,39 +151,20 @@ export const LocationBar: React.FC<LocationBarProps> = ({ currentLocationName, o
         />
         <button
           type="button"
-          onClick={useMyLocation}
+          onClick={locateMe}
+          aria-busy={isLocating}
           aria-label="Use my current location"
           title="Use my current location"
           className={`p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 transition-colors shrink-0 ${FOCUS}`}
         >
-          {isLocating ? <Loader2 className="w-4 h-4 animate-spin text-emerald-600" /> : <Compass className="w-4 h-4" />}
+          {isLocating
+            ? <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin text-emerald-600" />
+            : <Compass aria-hidden="true" className="w-4 h-4" />}
         </button>
       </div>
 
       {isOpen && suggestions.length > 0 && (
-        <div
-          id="location-suggestions"
-          role="listbox"
-          aria-label="City suggestions"
-          className="absolute top-full left-0 right-0 mt-2 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-2xl rounded-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-xl overflow-hidden py-1 z-50"
-        >
-          {suggestions.map((s, i) => (
-            <button
-              key={s.id}
-              id={`location-option-${i}`}
-              type="button"
-              role="option"
-              aria-selected={i === activeIndex}
-              onClick={() => choose(s)}
-              className={`w-full text-left px-4 py-2.5 flex items-center justify-between text-xs ${FOCUS} ${
-                i === activeIndex ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300' : 'hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80'
-              }`}
-            >
-              <span className="font-medium text-zinc-800 dark:text-zinc-200">{s.name}</span>
-              {s.country && <span className="text-zinc-600 dark:text-zinc-400 text-[11px]">{s.country}</span>}
-            </button>
-          ))}
-        </div>
+        <SuggestionList suggestions={suggestions} activeIndex={activeIndex} onChoose={choose} />
       )}
     </div>
   );

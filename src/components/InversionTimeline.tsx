@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { Bar, BarKind, Forecast } from '../utils/forecastBars';
-import { CARD, CARD_TITLE, FOCUS } from './ui';
+import { CARD, CARD_TITLE } from './ui';
 
 const BAR_COLOR: Record<BarKind, string> = {
   bad: 'bg-amber-500',
@@ -26,22 +26,27 @@ export const InversionTimeline: React.FC<Props> = ({ forecast, winterNote }) => 
       )}
       <p className="text-sm text-zinc-700 dark:text-zinc-300">{summary}</p>
 
-      <div className="mt-3 grid grid-cols-24 gap-1 h-28 items-end">
-        {bars.map((b) => (
-          <button
-            key={b.hour}
-            type="button"
-            onClick={() => setSelected(b.hour)}
-            aria-pressed={b.hour === selected}
-            aria-label={`${b.timeLabel}: ${b.label}`}
-            className={`h-full flex items-end rounded-sm ${FOCUS}`}
-          >
+      <div className={`relative mt-3 rounded-sm focus-within:ring-2 focus-within:ring-emerald-500`}>
+        <div className="grid grid-cols-24 gap-1 h-28 items-end" aria-hidden="true">
+          {bars.map((b) => (
             <span
+              key={b.hour}
               style={{ height: `${Math.round(b.fraction * 100)}%` }}
-              className={`w-full rounded-t-sm ${BAR_COLOR[b.kind]} ${b.hour === selected ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`}
+              className={`rounded-t-sm ${BAR_COLOR[b.kind]} ${b.hour === selected ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`}
             />
-          </button>
-        ))}
+          ))}
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={bars.length - 1}
+          step={1}
+          value={selected}
+          onChange={(e) => setSelected(Number(e.target.value))}
+          aria-label="Choose an hour of the day"
+          aria-valuetext={`${bar.timeLabel}: ${bar.label}`}
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        />
       </div>
       <div className="mt-1 flex justify-between text-xs text-zinc-700 dark:text-zinc-400" aria-hidden="true">
         <span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span>

@@ -16,4 +16,16 @@ describe('ask the air', () => {
     expect(inferProfile('Can I go for a run?')).toBe('athlete');
     expect(inferProfile('Should I open the window?')).toBe('general');
   });
+
+  it('recognises the family words it means', () => {
+    expect(inferProfile('Can my son play outside?')).toBe('child');
+    expect(inferProfile('Is it fine for my kid?')).toBe('child');
+    expect(inferProfile('I like to cycle to work')).toBe('athlete');
+  });
+
+  it('does not mistake ordinary words for a vulnerable group', () => {
+    for (const question of ['How is the air this winter season?', 'Which person should I ask?', 'Is recycling worth it?', 'Does smoke hurt my kidney?']) {
+      expect(inferProfile(question), question).toBe('general');
+    }
+  });
 });
