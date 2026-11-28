@@ -4,6 +4,8 @@ import { LivingStatusCapsule, type PlantStatePayload } from './components/Living
 import { TodayCard, DetailCards } from './components/BentoCards';
 import { CitizenReportModal } from './components/CitizenReportModal';
 import { AqiRadar } from './components/AqiRadar';
+import { NeighbourhoodCard, type Nearby } from './components/NeighbourhoodCard';
+import { seasonInfo } from './utils/season';
 import { PlantVoice } from './components/PlantVoice';
 import { InversionTimeline } from './components/InversionTimeline';
 import { PRESET_LOCATIONS, getRealisticMockFallback, type AirQualityMetrics } from './services/openMeteoService';
@@ -27,6 +29,21 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [nearby, setNearby] = useState<Nearby | null>(null);
+  const winter = location ? seasonInfo(location.lat, location.lon, new Date().getMonth()).winter : false;
+
+  const loadNearby = useCallback((loc: { lat: number; lon: number } | null) => {
+    if (!loc) return;
+    fetch(`/api/community/nearby?lat=${loc.lat}&lon=${loc.lon}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setNearby(d))
+      .catch(() => setNearby(null));
+  }, []);
+
+  useEffect(() => {
+    setNearby(null);
+    loadNearby(location);
+  }, [location, loadNearby]);
 
   const [metrics, setMetrics] = useState<AirQualityMetrics>(() => getRealisticMockFallback(PRESET_LOCATIONS[0]));
   const [inversion, setInversion] = useState<InversionAnalysis>(() => computeDiurnalBoundaryLayer(metrics.aqiResult.aqi));
@@ -228,9 +245,10 @@ export default function App() {
 
             {showAdvanced && (
               <div id="details-panel" className="w-full max-w-xl mt-4 px-4 flex flex-col gap-3">
-                <DetailCards indoorHacks={recommendations.indoorHacks} impactLedger={recommendations.impactLedger} />
-                <AqiRadar metrics={metrics} onOpenReportModal={() => setIsReportModalOpen(true)} />
-                <InversionTimeline inversion={inversion} aqi={metrics.aqiResult.aqi} />
+                <DetailCards indoorHacks={recommendations.indoorHacks} impactLedger={recommendations.impactLedger} winter={winter} />
+                <AqiRadar metrics={metrics} />
+                <NeighbourhoodCard nearby={nearby} onReport={() => setIsReportModalOpen(true)} />
+                <InversionTimeline inversion={inversion} aqi={metrics.aqiResult.aqi} winter={winter} />
                 <p className="text-xs text-zinc-600 dark:text-zinc-400 text-center">
                   Readings from Open-Meteo. Advice is {insightSource === 'rules' ? 'rule-based' : 'written by AI'}.
                 </p>
@@ -245,6 +263,8 @@ export default function App() {
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
         currentLocationName={location?.name ?? ''}
+        coords={location ? { lat: location.lat, lon: location.lon } : null}
+        onSubmitted={() => loadNearby(location)}
       />
     </div>
   );

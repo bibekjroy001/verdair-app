@@ -1,8 +1,10 @@
 import { generateJson } from './llm.ts';
+import { summaryForPrompt, type CommunitySummary } from './community.ts';
 import { TRANSPORT } from '../src/utils/lowEmission.ts';
 import { environmentRisks } from '../src/utils/healthRisks.ts';
 import { sanitizeAndGuardPrompt } from '../src/utils/security.ts';
 import { PROFILES, RANK, inferProfile, ruleVerdict, type Profile, type Verdict } from '../src/utils/askRules.ts';
+import { isReportCategory, type ReportCategory } from '../src/utils/communityCategories.ts';
 
 export const LANGUAGES = ['English', 'Hindi', 'Bengali', 'Assamese', 'Nepali'] as const;
 
@@ -21,11 +23,19 @@ export interface AskFacts {
   worstTime: string;
 }
 
+export interface AskContext {
+  lifestyle?: unknown;
+  season: string;
+  community: CommunitySummary;
+}
+
 export interface AskResult {
   answer: string;
   verdict: Verdict;
   source: string;
   facts: AskFacts;
+  remember?: string;
+  report?: ReportCategory;
 }
 
 const PROFILE_TEXT: Record<Profile, string> = {
@@ -42,12 +52,15 @@ function ruleAnswer(f: AskFacts, verdict: Verdict): string {
   return `Air in ${f.place} is clean (AQI ${f.aqi}). Normal outdoor activity is fine.`;
 }
 
-const SYSTEM = `You are AeroGuard's air-quality advisor. Answer the user's question using ONLY the numbers in FACTS and the conditions in RISKS.
-Never invent readings, cities or health claims.
-If the question is about disease, infection or health: name the 2 most likely diseases from RISKS that are realistic for this place and month (if RISKS is short, add diseases typical for this region in this month, such as post-monsoon dengue), say why this weather favours them, then give 2 quick ways to stay protected in the same breath. Say these are risks from today's conditions, not reports of an outbreak. Never diagnose; for fever or severe symptoms say to see a doctor. Be specific: mention the actual AQI or time window that drives your answer.
-If the question is about routines, commuting, cooking, heating or what to change: give one low-emission routine that fits their lifestyle and today's AQI and time windows, one sustainable alternative, and the direct impact using TRANSPORT_G_CO2_PER_KM (say the distance you assumed, and that figures are estimates). Use ONLY those figures for emissions; for cooking or heating, give no numbers, only the direction (for example LPG or induction instead of burning wood). Mention what the choice means for the family's own exposure.
-This will be read aloud: max 2 short sentences and under 45 words in total (up to 3 sentences and 60 words for routine or lifestyle questions), no lists, no symbols, no markdown, plain words, no medical diagnosis. If the question is not about air, weather, health or disease risk, say you can only help with air quality and health.
-Reply as JSON: {"answer": string, "verdict": "go" | "caution" | "avoid"}. Write "answer" in the requested language.`;
+const SYSTEM = `You are AeroGuard's air-quality advisor. Answer the user's question using ONLY the numbers in FACTS, SEASON, COMMUNITY and RISKS.
+Never invent readings, cities or health claims. Be specific: mention the actual AQI or time window that drives your answer.
+HEALTH or disease questions: name the 2 most likely diseases from RISKS that are realistic for this place and month (if RISKS is short, add diseases typical for this region and month), say why this weather favours them, then give 2 quick ways to stay protected. Say these are risks from today's conditions, not reports of an outbreak. Never diagnose; for fever or severe symptoms say to see a doctor.
+ROUTINE, commuting, cooking, heating or "what should I change" questions: give one low-emission routine that fits their lifestyle (use PROFILE), today's AQI and time windows, one sustainable alternative, and the direct impact using TRANSPORT_G_CO2_PER_KM (say the distance you assumed and that figures are estimates). Use ONLY those figures for emissions; for cooking or heating give no numbers, only the direction (LPG or induction instead of burning wood). If SEASON says winter smog, warm-up advice must avoid burning anything: layers, electric heater, hot-water bottle.
+NEIGHBOURHOOD questions ("what is happening near me"): use COMMUNITY, always say these are unverified reports from neighbours, and say plainly when there are none.
+If the person reports smoke, burning, dust or fumes they can see, set "report" to one of waste_burning, diesel_genset, construction_dust, vehicular_idling, industrial_smoke, and reply with exactly one short sentence saying thanks and that you have shared it with their neighbours. Never promise that authorities will act.
+If the person tells you about their lifestyle (commute, cooking fuel, heating, household members), set "remember" to one short line (max 200 characters) that merges it with PROFILE and contains only facts the person said (no advice, no opinions). Otherwise omit "remember".
+This will be read aloud: max 2 short sentences and under 45 words in total (up to 3 sentences and 55 words for routine or lifestyle questions), no lists, no symbols, no markdown, plain words. If the question is not about air, weather, health, disease risk or daily habits, say you can only help with air quality and health.
+Reply as JSON: {"answer": string, "verdict": "go" | "caution" | "avoid", "remember"?: string, "report"?: string}. Write "answer" in the requested language.`;
 
 function trimToSentence(text: string, max: number): string {
   if (text.length <= max) return text;
@@ -64,30 +77,57 @@ export function rateLimited(ip: string, max = 8, windowMs = 60_000): boolean {
   return recent.length > max;
 }
 
+const clean = (value: unknown, max: number): string => {
+  const scan = sanitizeAndGuardPrompt(String(value ?? ''), max);
+  return scan.isSafe ? scan.sanitizedText.trim() : '';
+};
+
 export async function answerQuestion(
   rawQuestion: unknown,
   rawProfile: unknown,
   rawLanguage: unknown,
   facts: AskFacts,
+  ctx: AskContext,
 ): Promise<AskResult | { error: string }> {
   const scan = sanitizeAndGuardPrompt(String(rawQuestion ?? ''), 200);
   if (!scan.sanitizedText.trim()) return { error: 'Please type a question.' };
   if (!scan.isSafe) return { error: 'That question could not be processed. Please rephrase it.' };
 
-  const profile: Profile = PROFILES.find((p) => p === rawProfile) ?? inferProfile(scan.sanitizedText);
+  const lifestyle = clean(ctx.lifestyle, 300);
+  const profile: Profile = PROFILES.find((p) => p === rawProfile) ?? inferProfile(`${scan.sanitizedText} ${lifestyle}`);
   const language = LANGUAGES.find((l) => l === rawLanguage) ?? 'the same language the user asked in';
   const floor = ruleVerdict(facts.aqi, profile);
+  const risks = environmentRisks({ temp: facts.temp, humidity: facts.humidity, precip: facts.precip, aqi: facts.aqi });
+  const transport = Object.fromEntries(TRANSPORT.map((t) => [t.label, t.gPerKm]));
 
   const ai = await generateJson(
     SYSTEM,
-    `FACTS: ${JSON.stringify(facts)}\nTRANSPORT_G_CO2_PER_KM: ${JSON.stringify(Object.fromEntries(TRANSPORT.map((t) => [t.label, t.gPerKm])))}\nRISKS: ${JSON.stringify(environmentRisks({ temp: facts.temp, humidity: facts.humidity, precip: facts.precip, aqi: facts.aqi }))}\nPERSON: ${PROFILE_TEXT[profile]}\nLANGUAGE: ${language}\nQUESTION: ${scan.sanitizedText}`,
+    [
+      `FACTS: ${JSON.stringify(facts)}`,
+      `SEASON: ${ctx.season}`,
+      `COMMUNITY: ${summaryForPrompt(ctx.community)}`,
+      `PROFILE: ${lifestyle || 'unknown'}`,
+      `TRANSPORT_G_CO2_PER_KM: ${JSON.stringify(transport)}`,
+      `RISKS: ${JSON.stringify(risks)}`,
+      `PERSON: ${PROFILE_TEXT[profile]}`,
+      `LANGUAGE: ${language}`,
+      `QUESTION: ${scan.sanitizedText}`,
+    ].join('\n'),
     (d) => typeof (d as { answer?: unknown })?.answer === 'string' && (d as { answer: string }).answer.length > 0,
     8000,
   );
 
   if (!ai) return { answer: ruleAnswer(facts, floor), verdict: floor, source: 'rules', facts };
-  const data = ai.data as { answer: string; verdict?: Verdict };
+  const data = ai.data as { answer: string; verdict?: Verdict; remember?: unknown; report?: unknown };
   const aiVerdict = data.verdict && data.verdict in RANK ? data.verdict : floor;
   const verdict = RANK[aiVerdict] >= RANK[floor] ? aiVerdict : floor;
-  return { answer: trimToSentence(data.answer, 900), verdict, source: ai.provider, facts };
+  const remember = clean(data.remember, 200);
+  return {
+    answer: trimToSentence(data.answer, 900),
+    verdict,
+    source: ai.provider,
+    facts,
+    ...(remember ? { remember } : {}),
+    ...(isReportCategory(data.report) ? { report: data.report } : {}),
+  };
 }

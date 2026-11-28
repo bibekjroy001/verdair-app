@@ -1,13 +1,12 @@
 import React from 'react';
 import type { AirQualityMetrics } from '../services/openMeteoService';
-import { CARD, CARD_TITLE, FOCUS } from './ui';
+import { CARD, CARD_TITLE } from './ui';
 
 interface AqiRadarProps {
   metrics: AirQualityMetrics;
-  onOpenReportModal: () => void;
 }
 
-export const AqiRadar: React.FC<AqiRadarProps> = ({ metrics, onOpenReportModal }) => {
+export const AqiRadar: React.FC<AqiRadarProps> = ({ metrics }) => {
   const { aqiResult, pm25, pm10, humidity, windSpeed } = metrics;
   const mainPollutant = aqiResult.dominantPollutant.toUpperCase().replace('PM25', 'PM2.5');
 
@@ -32,13 +31,6 @@ export const AqiRadar: React.FC<AqiRadarProps> = ({ metrics, onOpenReportModal }
           </div>
         ))}
       </dl>
-      <button
-        type="button"
-        onClick={onOpenReportModal}
-        className={`mt-3 text-sm font-semibold text-emerald-800 dark:text-emerald-400 underline underline-offset-2 rounded ${FOCUS}`}
-      >
-        See smoke or burning nearby? Report it
-      </button>
     </section>
   );
 };
