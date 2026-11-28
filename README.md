@@ -4,12 +4,16 @@ A talking plant that shows how clean the air is in any city and answers spoken q
 
 Live: https://verdair.vercel.app
 
-<p>
-  <img src="docs/screenshots/01-home.jpg" width="32%" alt="Home: New Delhi at AQI 299" />
-  <img src="docs/screenshots/02-details.jpg" width="32%" alt="Details panel" />
-  <img src="docs/screenshots/03-report.jpg" width="32%" alt="Smoke report form" />
-</p>
+## The plant reacts to the real weather
 
+Each picture is the live site on 28 November 2026 for a different place. The plant, its colour, the mist and the page background all follow the weather Open-Meteo reports at that moment.
+
+| | |
+|---|---|
+| <img src="docs/screenshots/gallery/riyadh-dust.jpg" alt="Riyadh" /><br>**Riyadh**: dust storm, AQI 532, PM10 above 500. The plant is coated and dry, with dust streaks in the air. | <img src="docs/screenshots/gallery/delhi-smog.jpg" alt="New Delhi" /><br>**New Delhi**: smog, AQI 221. Drooping, sooty leaves on an amber page. |
+| <img src="docs/screenshots/gallery/marble-bar-heat.jpg" alt="Marble Bar" /><br>**Marble Bar, Australia**: extreme heat, 43°C. Wilting, bleached leaves on a warm page. | <img src="docs/screenshots/gallery/jakarta-rain.jpg" alt="Jakarta" /><br>**Jakarta**: rain showers, 26°C. Wet, upright leaves with rain streaks. |
+| <img src="docs/screenshots/gallery/anchorage-snow.jpg" alt="Anchorage" /><br>**Anchorage**: snow, 0°C (feels -4°C). Frosted leaves on an icy-blue page. | <img src="docs/screenshots/gallery/reykjavik-clear.jpg" alt="Reykjavik" /><br>**Reykjavik**: clean air, AQI 8. A healthy plant on a clear, white page. |
+| <img src="docs/screenshots/gallery/honolulu-clear.jpg" alt="Honolulu" /><br>**Honolulu**: clean air, AQI 15. Full, glossy leaves. | <img src="docs/screenshots/gallery/fog-preview.jpg" alt="Heavy Fog scene" /><br>**Heavy Fog scene** (forced preview, because no city had fog at capture time): drifting cloud puffs appear only when visibility is under 1 km. |
 Verdair was built for **PromptWars Challenge 06, Urban Air Quality Assistant**: a GenAI assistant that helps families and communities cope with severe winter smog, with low-emission routines, indoor air hacks and sustainable alternatives tailored to their location and lifestyle, and a clear explanation of the direct impact of their choices.
 
 ---
