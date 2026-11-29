@@ -13,8 +13,8 @@ import { isReportCategory, type ReportCategory } from '../../shared/input/commun
 import { sanitizeAndGuardPrompt } from '../../shared/input/security.ts';
 import { summaryForPrompt, type CommunitySummary } from '../community/community.ts';
 import { generateJson } from '../services/llm.ts';
+import { cleanText, dropMythTips, firstSentences, restoreQuotes, trimToSentence } from './answerText.ts';
 import { INDOOR_FALLBACK_TIPS, INDOOR_HACKS, SIMPLE_STYLE_LINE, SYSTEM_PROMPT } from './prompts.ts';
-import { splitSentences } from './sentences.ts';
 
 export const LANGUAGES = ['English', 'Hindi', 'Bengali', 'Assamese', 'Nepali'] as const;
 
@@ -72,39 +72,10 @@ function verdictAnswer(facts: AskFacts, verdict: Verdict): string {
   return `Air in ${place} is clean (AQI ${aqi}). Normal outdoor activity is fine.`;
 }
 
-/**
- * The answer used when no AI is available. It is built from the numbers and the safety verdict, and an indoor-air
- * question also gets the same listed hacks the AI is limited to, so the answer still fits what was asked.
- */
+/** The answer when no AI is available: the verdict, plus the listed indoor tips for an indoor question. */
 function ruleAnswer(question: string, facts: AskFacts, verdict: Verdict): string {
   const answer = verdictAnswer(facts, verdict);
   return INDOOR_TOPIC.test(question) ? `${answer} ${INDOOR_FALLBACK_TIPS.join('. ')}.` : answer;
-}
-
-/** Home-remedy tips that do not clean the air. The AI sometimes suggests them, so sentences with them are removed. */
-const MYTH_TIPS = /bowl of water|hot shower|steam|humidifier|water near|essential oil|salt lamp|houseplant/i;
-function dropMythTips(text: string): string {
-  const kept = splitSentences(text).filter((sentence) => !MYTH_TIPS.test(sentence));
-  return kept.length ? kept.join(' ') : text;
-}
-
-const firstSentences = (text: string, count: number) => splitSentences(text).slice(0, count).join(' ');
-
-/** Cuts a long text at the last full stop that fits. If there is none, it cuts at the limit. */
-function trimToSentence(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text;
-  const cut = text.slice(0, maxChars);
-  return cut.slice(0, Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.')) + 1) || cut;
-}
-
-/** The input cleaner writes quotes as HTML codes. We turn them back so the model reads normal text. */
-const restoreQuotes = (text: string) => text.replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
-
-/** Text or a number from the request or the model, cleaned for use in a prompt. Anything unsafe becomes an empty string. */
-function cleanText(value: unknown, maxChars: number): string {
-  const text = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
-  const scan = sanitizeAndGuardPrompt(text, maxChars);
-  return scan.isSafe ? restoreQuotes(scan.sanitizedText).trim() : '';
 }
 
 const MAX_QUESTION_CHARS = 200;
