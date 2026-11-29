@@ -60,6 +60,32 @@ describe('HumanGate', () => {
     await vi.waitFor(() => expect(render$).toHaveBeenCalledTimes(2));
   });
 
+  it('shows the challenge when the pass check itself cannot reach the server', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    renderGate();
+    expect(await screen.findByText('Please confirm you are human to open Verdair.')).toBeInTheDocument();
+  });
+
+  it('keeps the app closed when the token cannot be sent', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ human: false })).mockRejectedValueOnce(new Error('offline'));
+    renderGate();
+    await vi.waitFor(() => expect(options).toBeDefined());
+    act(() => options?.callback('t'));
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText('the app')).not.toBeInTheDocument();
+  });
+
+  it.each(['error-callback', 'expired-callback', 'timeout-callback'] as const)(
+    'offers a retry when the widget reports %s',
+    async (event) => {
+      fetchMock.mockResolvedValueOnce(jsonResponse({ human: false }));
+      renderGate();
+      await vi.waitFor(() => expect(options).toBeDefined());
+      act(() => options?.[event]());
+      expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    },
+  );
+
   it('fails closed when Cloudflare cannot be reached', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ human: false }));
     vi.mocked(loadTurnstile).mockResolvedValue(null);

@@ -68,6 +68,16 @@ describe('human gate', () => {
   });
 });
 
+it('limits how often one visitor may try the check', async () => {
+  fetchSpy.mockResolvedValue({ json: async () => ({ success: false }) });
+  const statuses: number[] = [];
+  for (let i = 0; i < 21; i++)
+    statuses.push(
+      (await call({ method: 'POST', url: '/api/session/verify', body: { token: 't' }, ip: '198.51.100.7' })).status,
+    );
+  expect(statuses.at(-1)).toBe(429);
+});
+
 describe('domain lock on a deployment', () => {
   beforeEach(() => vi.stubEnv('VERCEL', '1'));
 
