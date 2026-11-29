@@ -1,6 +1,8 @@
+// Leaf surface: the curved blade shape, the material with its weather shader, and the mesh updates.
 import * as THREE from 'three';
 import { LEAF_COMMON, LEAF_MAP, LEAF_ROUGHNESS } from './leafShader.js';
 
+/** Shader numbers shared by every leaf. blend.js moves them towards the active weather scene. */
 export const leafUniforms = {
   uLeafTint: { value: new THREE.Color(0xffffff) },
   uChlorosis: { value: 0.0 },
@@ -11,12 +13,29 @@ export const leafUniforms = {
   uWet: { value: 0.0 },
 };
 
+const SEGMENTS_ACROSS = 16;
+const SEGMENTS_ALONG = 28;
+const TIP_HOOK_START = 0.62; // fraction of leaf length where the tip starts to hook downward
+const TIP_HOOK_LENGTH = 0.38; // the hook grows over the last 38% of the leaf
 
-function createLeafPhysicalMaterial(mapTex, normalTex) {
+// Shape numbers for evaluateLeafPoint. Fractions are of the leaf width or length.
+const MIN_ALONG = 0.0001; // keeps the pointed tip and base from collapsing to exactly zero
+const MIN_TAPER = 0.02; // the blade never narrows to a perfect point
+const TAPER_CURVE = 0.65; // below 1 makes the blade widen quickly after the base
+const CURL_SHRINK = 0.24; // how much the edges pull inwards when the leaf curls
+const FOLD_DEPTH = 0.18; // the edges fold down by this fraction of the width
+const EDGE_CURL = 0.15; // extra downward curl of the edges
+const MIN_DROOP_SHARE = 0.06; // the leaf never lifts above this droop
+const BASE_DROOP_SHARE = 0.16; // droop share of the leaf length with no droop setting
+const DROOP_GAIN = 0.34; // droop share added per unit of the droop setting
+const TIP_HOOK_DEPTH = 0.22; // the tip hooks down by this fraction of the length when fully curled
+const REACH_LOSS = 0.16; // drooping shortens how far the leaf reaches upwards
+
+function createLeafPhysicalMaterial(colorTexture, normalTexture) {
   return new THREE.MeshPhysicalMaterial({
-    map: mapTex,
-    normalMap: normalTex,
-    normalScale: new THREE.Vector2(0.80, 0.80),
+    map: colorTexture,
+    normalMap: normalTexture,
+    normalScale: new THREE.Vector2(0.8, 0.8),
     roughness: 0.36,
     metalness: 0.02,
     clearcoat: 0.15,
@@ -24,73 +43,88 @@ function createLeafPhysicalMaterial(mapTex, normalTex) {
     sheen: 0.35,
     sheenRoughness: 0.5,
     sheenColor: new THREE.Color(0x9cf7b8),
-    // Real transmission re-renders the whole scene every frame; a faint glow gives the same soft look at a fraction of the cost.
+    // Real transmission re-renders the whole scene every frame. A faint glow looks almost the same and costs far less.
     emissive: new THREE.Color(0x3cb357),
     emissiveIntensity: 0.04,
     side: THREE.DoubleSide,
   });
 }
 
-export function createAtmosphericLeafMaterial(mapTex, normalTex, key) {
-  const mat = createLeafPhysicalMaterial(mapTex, normalTex);
-  mat.customProgramCacheKey = () => `botanical-leaf-${key}`;
-  mat.onBeforeCompile = (shader) => {
+// `name` makes the cache key unique, so the mature and young leaf materials each compile their own shader.
+export function createAtmosphericLeafMaterial(colorTexture, normalTexture, name) {
+  const material = createLeafPhysicalMaterial(colorTexture, normalTexture);
+  material.customProgramCacheKey = () => `botanical-leaf-${name}`;
+  material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, leafUniforms);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', LEAF_COMMON)
       .replace('#include <map_fragment>', LEAF_MAP)
       .replace('#include <roughnessmap_fragment>', LEAF_ROUGHNESS);
   };
-  return mat;
+  return material;
 }
-export function evaluateLeafPoint(u, v, length, width, droopFactor, curlFactor, out) {
-  const vc = Math.min(Math.max(v, 0.0001), 1.0);
-  const uc = Math.min(Math.max(u, -1.0), 1.0);
-  const absU = Math.abs(uc);
-  const taper = Math.max(Math.sin(Math.pow(vc, 0.65) * Math.PI), 0.02);
 
-  const inwardShrink = 1.0 - curlFactor * 0.24 * Math.pow(absU, 2.0) * Math.sin(vc * Math.PI);
-  const x = uc * (width * 0.5) * taper * inwardShrink;
+/** Bundles what evaluateLeafPoint needs: the leaf's size and how much it droops and curls right now. */
+export function getLeafShape(geometry, droop, curl) {
+  const { length, width } = geometry.userData;
+  return { length, width, droop, curl };
+}
 
-  const fold = -Math.pow(absU, 1.5) * (width * 0.18) * taper;
-  const edgeCurl = curlFactor * width * 0.15 * Math.pow(absU, 2.2) * Math.sin(vc * Math.PI);
+/**
+ * Writes the 3D position of the leaf surface at a point into `out`.
+ * `across` runs -1..1 over the blade width, `along` runs 0..1 from stalk to tip.
+ * `shape` comes from getLeafShape.
+ */
+export function evaluateLeafPoint(across, along, shape, out) {
+  const { length, width, droop, curl } = shape;
+  const alongClamped = Math.min(Math.max(along, MIN_ALONG), 1.0);
+  const acrossClamped = Math.min(Math.max(across, -1.0), 1.0);
+  const edgeness = Math.abs(acrossClamped); // 0 on the midrib, 1 at the edge
+  const taper = Math.max(Math.sin(Math.pow(alongClamped, TAPER_CURVE) * Math.PI), MIN_TAPER);
 
-  const droopMult = Math.max(0.06, 0.16 + droopFactor * 0.34);
-  const longDroop = -Math.pow(vc, 1.8) * (length * droopMult);
-  const tipHook = vc > 0.62 ? -Math.pow((vc - 0.62) / 0.38, 2.1) * (length * 0.22 * curlFactor) : 0;
+  const inwardShrink = 1.0 - curl * CURL_SHRINK * Math.pow(edgeness, 2.0) * Math.sin(alongClamped * Math.PI);
+  const x = acrossClamped * (width * 0.5) * taper * inwardShrink;
+
+  const fold = -Math.pow(edgeness, 1.5) * (width * FOLD_DEPTH) * taper;
+  const edgeCurl = curl * width * EDGE_CURL * Math.pow(edgeness, 2.2) * Math.sin(alongClamped * Math.PI);
+
+  const droopShare = Math.max(MIN_DROOP_SHARE, BASE_DROOP_SHARE + droop * DROOP_GAIN);
+  const longDroop = -Math.pow(alongClamped, 1.8) * (length * droopShare);
+  const hookProgress = (alongClamped - TIP_HOOK_START) / TIP_HOOK_LENGTH;
+  const tipHook = alongClamped > TIP_HOOK_START ? -Math.pow(hookProgress, 2.1) * (length * TIP_HOOK_DEPTH * curl) : 0;
 
   const z = fold + edgeCurl + longDroop + tipHook;
-  const y = vc * length - Math.abs(longDroop + tipHook) * 0.16;
+  const y = alongClamped * length - Math.abs(longDroop + tipHook) * REACH_LOSS;
   out.set(x, y, z);
 }
 
+// Every vertex remembers its (across, along) position, so the shape can be rebuilt whenever droop or curl change.
 export function createDynamicLeafGeometry(length, width) {
-  const segX = 16;
-  const segY = 28;
-  const geo = new THREE.PlaneGeometry(width, length, segX, segY);
-  const count = geo.attributes.position.count;
-  const uvArr = geo.attributes.uv.array;
-  const meta = new Float32Array(count * 2);
+  const geometry = new THREE.PlaneGeometry(width, length, SEGMENTS_ACROSS, SEGMENTS_ALONG);
+  const count = geometry.attributes.position.count;
+  const uvs = geometry.attributes.uv.array;
+  const surfaceCoords = new Float32Array(count * 2);
 
   for (let i = 0; i < count; i++) {
-    meta[i * 2] = uvArr[i * 2] * 2 - 1;
-    meta[i * 2 + 1] = uvArr[i * 2 + 1];
+    surfaceCoords[i * 2] = uvs[i * 2] * 2 - 1; // plane u 0..1 becomes -1..1 across the blade
+    surfaceCoords[i * 2 + 1] = uvs[i * 2 + 1];
   }
 
-  geo.userData = { length, width, meta };
-  updateLeafGeometry(geo, 0.0, 0.0);
-  return geo;
+  geometry.userData = { length, width, surfaceCoords };
+  updateLeafGeometry(geometry, 0.0, 0.0);
+  return geometry;
 }
 
-const _leafPt = new THREE.Vector3();
-export function updateLeafGeometry(geo, droopFactor, curlFactor) {
-  const { length, width, meta } = geo.userData;
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    evaluateLeafPoint(meta[i * 2], meta[i * 2 + 1], length, width, droopFactor, curlFactor, _leafPt);
-    pos.setXYZ(i, _leafPt.x, _leafPt.y, _leafPt.z);
+const leafPoint = new THREE.Vector3();
+export function updateLeafGeometry(geometry, droop, curl) {
+  const { surfaceCoords } = geometry.userData;
+  const shape = getLeafShape(geometry, droop, curl);
+  const positions = geometry.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    evaluateLeafPoint(surfaceCoords[i * 2], surfaceCoords[i * 2 + 1], shape, leafPoint);
+    positions.setXYZ(i, leafPoint.x, leafPoint.y, leafPoint.z);
   }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
 }

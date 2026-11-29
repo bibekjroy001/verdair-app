@@ -5,21 +5,41 @@
   "description": "A talking plant that shows the air quality of any city and answers spoken questions about air, health and greener daily routines.",
   "license": "MIT",
   "homepage": "https://verdair.vercel.app",
-  "repository": { "type": "git", "url": "git+https://github.com/bibekjroy001/verdair-app.git" },
-  "bugs": { "url": "https://github.com/bibekjroy001/verdair-app/issues" },
-  "keywords": ["air-quality", "aqi", "react", "typescript", "vite", "accessibility", "three-js", "voice-assistant"],
-  "engines": { "node": ">=24" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bibekjroy001/verdair-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bibekjroy001/verdair-app/issues"
+  },
+  "keywords": [
+    "air-quality",
+    "aqi",
+    "react",
+    "typescript",
+    "vite",
+    "accessibility",
+    "three-js",
+    "voice-assistant"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
   "type": "module",
   "scripts": {
+    "prepare": "node scripts/install-hooks.mjs",
     "dev": "vite",
     "api": "node --env-file=.env server/index.ts",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "verify": "tsc -b && oxlint --deny-warnings src server api public/plant && vitest run",
+    "verify": "tsc -b && oxlint --deny-warnings src server api shared public/plant && vitest run",
     "test": "vitest run",
+    "test:watch": "vitest",
     "coverage": "vitest run --coverage",
-    "lint": "oxlint --deny-warnings src server api public/plant",
-    "preview": "vite preview"
+    "lint": "oxlint --deny-warnings src server api shared public/plant",
+    "preview": "vite preview",
+    "format": "prettier --write \"{src,server,shared,api,scripts,public/plant}/**/*.{ts,tsx,js,mjs,css}\" vite.config.ts",
+    "format:check": "prettier --check \"{src,server,shared,api,scripts,public/plant}/**/*.{ts,tsx,js,mjs,css}\" vite.config.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -33,13 +53,16 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
+    "@types/jest-axe": "^3.5.9",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "jest-axe": "^11.0.0",
     "jsdom": "^31.0.1",
     "oxlint": "^1.94.0",
+    "prettier": "^3.10.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",

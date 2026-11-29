@@ -1,13 +1,16 @@
-import { isBlockedBot } from './botGuard.ts';
-import { dailyAiBudgetSpent, tooManyRequests } from './limits.ts';
-import { runAssistant } from './assistant.ts';
-import { nearbySummary, submitReport } from './community.ts';
-import { readBody, sendJson, type RouteContext } from './http.ts';
-import { speechConfigured, synthesize, transcribe } from './speech.ts';
-import { buildAskFacts } from './telemetry.ts';
-import { audioType, isBase64, MAX_AUDIO_CHARS, validCoords } from './validate.ts';
+import type { AskResult } from './assistant/ask.ts';
+import { buildAskFacts } from './assistant/askFacts.ts';
+import { runAssistant } from './assistant/assistant.ts';
+import { nearbySummary, submitReport } from './community/community.ts';
+import { isBlockedBot } from './platform/botGuard.ts';
+import { errorMessage } from './platform/errors.ts';
+import { readBody, sendJson, type RouteContext } from './platform/http.ts';
+import { dailyAiBudgetSpent, tooManyRequests } from './platform/limits.ts';
+import { audioType, isBase64, MAX_AUDIO_CHARS, readCoords, toCoord } from './platform/validate.ts';
+import { speechConfigured, synthesize, transcribe } from './services/speech.ts';
 
 const REPORT_RETRY_SECONDS = 3600;
+const EMPTY_QUESTION = 'Please type a question.';
 const NOT_HUMAN = 'Could not verify that you are human. Please reload the page and try again.';
 
 interface Refusal {
@@ -15,77 +18,123 @@ interface Refusal {
   error: string;
 }
 
-/** Bot check, per-visitor limit and daily budget, in that order. Returns why the request is refused, or null. */
-async function refusal({ req, ip }: RouteContext): Promise<Refusal | null> {
+/** Checks for a bot, then the visitor's own limit, then the daily budget. Returns why the request is refused, or null. */
+async function findRefusal({ req, ip }: RouteContext): Promise<Refusal | null> {
   if (await isBlockedBot(req)) return { status: 403, error: NOT_HUMAN };
-  if (await tooManyRequests('ai', ip)) return { status: 429, error: 'Too many questions. Please try again in a minute.' };
-  if (await dailyAiBudgetSpent()) return { status: 429, error: 'The demo has reached its daily question limit. Please try again tomorrow.' };
+  if (await tooManyRequests('ai', ip))
+    return { status: 429, error: 'Too many questions. Please try again in a minute.' };
+  if (await dailyAiBudgetSpent())
+    return { status: 429, error: 'The demo has reached its daily question limit. Please try again tomorrow.' };
   return null;
 }
 
-async function transcribeBody(ctx: RouteContext, body: Record<string, unknown>): Promise<string | null> {
+/** Turns the recorded audio in the body into text. If it cannot, it sends the error reply and returns null. */
+async function transcribeBody({ res }: RouteContext, body: Record<string, unknown>): Promise<string | null> {
   const mime = audioType(body.mime);
   const audio = typeof body.audio === 'string' ? body.audio : '';
   if (!audio || !mime || audio.length > MAX_AUDIO_CHARS || !isBase64(audio)) {
-    sendJson(ctx.res, 400, { error: 'That recording could not be used. Please try again.' });
+    sendJson(res, 400, { error: 'That recording could not be used. Please try again.' });
     return null;
   }
   try {
     const text = await transcribe(audio, mime);
-    if (!text) sendJson(ctx.res, 422, { error: "I didn't catch that. Tap the plant and try again." });
+    if (!text) sendJson(res, 422, { error: "I didn't catch that. Tap the plant and try again." });
     return text || null;
   } catch (err) {
-    console.warn('[voice] transcribe failed:', err instanceof Error ? err.message : err);
-    sendJson(ctx.res, 502, { error: 'I could not process your voice. Please try again.' });
+    console.warn('[voice] transcribe failed:', errorMessage(err));
+    sendJson(res, 502, { error: 'I could not process your voice. Please try again.' });
     return null;
   }
 }
 
 /** Typed questions (/api/ask) and spoken ones (/api/voice) share one flow. */
-export async function handleQuestion(ctx: RouteContext, spoken: boolean) {
-  const { req, res, ip } = ctx;
-  const refused = await refusal(ctx);
-  if (refused) return sendJson(res, refused.status, { error: refused.error });
-  if (spoken && !speechConfigured()) return sendJson(res, 503, { error: 'Voice is not set up on this server yet.' });
-  const body = await readBody(req, res);
-  if (!body) return;
+type Channel = 'typed' | 'voice';
 
-  const lat = Number(body.lat);
-  const lon = Number(body.lon);
-  if (!validCoords(lat, lon)) return sendJson(res, 400, { error: 'Pick a city and try again.' });
+interface Question {
+  text: string;
+  lat: number;
+  lon: number;
+}
 
-  const question = spoken ? await transcribeBody(ctx, body) : String(body.question ?? '');
-  if (question === null) return;
+/** A question that is not a string (an object, array or number) counts as missing, not as "[object Object]". */
+async function readQuestionText(
+  context: RouteContext,
+  body: Record<string, unknown>,
+  channel: Channel,
+): Promise<string | null> {
+  if (channel === 'voice') return transcribeBody(context, body);
+  return typeof body.question === 'string' ? body.question : '';
+}
 
-  const result = await runAssistant({
-    question,
-    profile: spoken ? undefined : body.profile,
-    language: spoken ? undefined : body.language,
-    lifestyle: body.lifestyle,
-    lat,
-    lon,
-    facts: await buildAskFacts(body.name, lat, lon),
-    ip,
-  });
-  if ('error' in result) return sendJson(res, 400, { error: result.error });
-  if (!spoken) return sendJson(res, 200, result);
+/** Checks the place and gets the question text. If either is bad, it sends the error reply and returns null. */
+async function readQuestion(
+  context: RouteContext,
+  body: Record<string, unknown>,
+  channel: Channel,
+): Promise<Question | null> {
+  const point = readCoords(body.lat, body.lon);
+  if (!point) {
+    sendJson(context.res, 400, { error: 'Pick a city and try again.' });
+    return null;
+  }
+  const text = await readQuestionText(context, body, channel);
+  if (text === '' && channel === 'typed') sendJson(context.res, 400, { error: EMPTY_QUESTION });
+  return text ? { text, ...point } : null;
+}
 
-  return sendJson(res, 200, {
-    transcript: question,
+async function voiceReply(result: AskResult, transcript: string, isLowData: boolean) {
+  return {
+    transcript,
     answer: result.answer,
     verdict: result.verdict,
     remember: result.remember,
-    audio: body.lowData === true ? null : await synthesize(result.answer),
+    audio: isLowData ? null : await synthesize(result.answer),
+  };
+}
+
+/** Spoken questions send no profile or language, so the assistant works them out from the words. */
+async function askAssistant({ ip }: RouteContext, body: Record<string, unknown>, asked: Question, isSpoken: boolean) {
+  return runAssistant({
+    question: asked.text,
+    profile: isSpoken ? undefined : body.profile,
+    language: isSpoken ? undefined : body.language,
+    lifestyle: body.lifestyle,
+    lat: asked.lat,
+    lon: asked.lon,
+    facts: await buildAskFacts(body.name, asked.lat, asked.lon),
+    ip,
   });
 }
+
+async function handleQuestion(context: RouteContext, channel: Channel) {
+  const { req, res } = context;
+  const isSpoken = channel === 'voice';
+  const refusal = await findRefusal(context);
+  if (refusal) return sendJson(res, refusal.status, { error: refusal.error });
+  if (isSpoken && !speechConfigured()) return sendJson(res, 503, { error: 'Voice is not set up on this server yet.' });
+  const body = await readBody(req, res);
+  if (!body) return;
+  const asked = await readQuestion(context, body, channel);
+  if (!asked) return;
+
+  const result = await askAssistant(context, body, asked, isSpoken);
+  if ('error' in result) return sendJson(res, 400, { error: result.error });
+  if (!isSpoken) return sendJson(res, 200, result);
+  return sendJson(res, 200, await voiceReply(result, asked.text, body.lowData === true));
+}
+
+export const handleAsk = (context: RouteContext) => handleQuestion(context, 'typed');
+export const handleVoice = (context: RouteContext) => handleQuestion(context, 'voice');
 
 export async function handleReport({ req, res, ip }: RouteContext) {
   if (await isBlockedBot(req)) return sendJson(res, 403, { error: NOT_HUMAN });
   const body = await readBody(req, res);
   if (!body) return;
-  const lat = Number(body.lat);
-  const lon = Number(body.lon);
+  // We do not use readCoords here: submitReport must name a bad category before a bad place.
+  const lat = toCoord(body.lat);
+  const lon = toCoord(body.lon);
   const saved = await submitReport(body.category, lat, lon, ip);
-  if (!saved.ok) return sendJson(res, saved.status, { error: saved.error }, 0, REPORT_RETRY_SECONDS);
+  if (!saved.ok)
+    return sendJson(res, saved.status, { error: saved.error }, { retryAfterSeconds: REPORT_RETRY_SECONDS });
   return sendJson(res, 200, { ok: true, summary: await nearbySummary(lat, lon) });
 }

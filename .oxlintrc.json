@@ -1,27 +1,109 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc", "jsx-a11y"],
-  "categories": { "correctness": "error" },
+  "plugins": [
+    "react",
+    "typescript",
+    "oxc",
+    "jsx-a11y"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }],
-    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ],
+    "eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
     "no-var": "error",
     "prefer-const": "error",
-    "no-console": ["warn", { "allow": ["info", "warn", "error"] }],
+    "no-console": [
+      "warn",
+      {
+        "allow": [
+          "info",
+          "warn",
+          "error"
+        ]
+      }
+    ],
     "typescript/no-explicit-any": "error",
     "typescript/ban-ts-comment": "error",
     "no-debugger": "error",
     "no-alert": "error",
     "no-eval": "error",
     "jsx-a11y/prefer-tag-over-role": "off",
-    "max-depth": ["warn", 4],
-    "max-lines": ["warn", { "max": 200, "skipBlankLines": true, "skipComments": true }]
+    "max-depth": [
+      "error",
+      3
+    ],
+    "max-lines": [
+      "warn",
+      {
+        "max": 200,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 25,
+        "skipBlankLines": true,
+        "skipComments": true,
+        "IIFEs": true
+      }
+    ],
+    "max-params": [
+      "error",
+      {
+        "max": 4
+      }
+    ],
+    "complexity": [
+      "error",
+      {
+        "max": 12
+      }
+    ],
+    "no-nested-ternary": "error",
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "as",
+        "objectLiteralTypeAssertions": "never"
+      }
+    ],
+    "typescript/no-non-null-assertion": "error",
+    "no-unused-vars": "error"
   },
   "overrides": [
     {
-      "files": ["**/*.test.ts", "**/*.test.tsx", "src/tests/**", "server/testHelpers.ts"],
-      "rules": { "max-lines": "off", "no-non-null-assertion": "off" }
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "src/testing/**",
+        "server/testHelpers.ts"
+      ],
+      "rules": {
+        "max-lines": "off",
+        "max-lines-per-function": "off",
+        "max-params": "off",
+        "no-non-null-assertion": "off",
+        "typescript/no-non-null-assertion": "off",
+        "complexity": "off",
+        "no-nested-ternary": "off",
+        "typescript/consistent-type-assertions": "off"
+      }
     }
   ]
 }

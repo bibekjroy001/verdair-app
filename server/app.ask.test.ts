@@ -1,15 +1,15 @@
-﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleRequest } from './app.ts';
-import { runAssistant } from './assistant.ts';
-import { isBlockedBot } from './botGuard.ts';
-import * as limits from './limits.ts';
-import { speechConfigured, synthesize, transcribe } from './speech.ts';
+import { runAssistant } from './assistant/assistant.ts';
+import { isBlockedBot } from './platform/botGuard.ts';
+import * as limits from './platform/limits.ts';
+import { speechConfigured, synthesize, transcribe } from './services/speech.ts';
 import { fakeRequest, fakeResponse, openMeteoFixture, stubFetch, type Reply } from './testHelpers.ts';
 
-vi.mock('./botGuard.ts', () => ({ isBlockedBot: vi.fn() }));
-vi.mock('./assistant.ts', () => ({ runAssistant: vi.fn() }));
-vi.mock('./speech.ts', () => ({ speechConfigured: vi.fn(), transcribe: vi.fn(), synthesize: vi.fn() }));
-vi.mock('./limits.ts', async (orig) => {
+vi.mock('./platform/botGuard.ts', () => ({ isBlockedBot: vi.fn() }));
+vi.mock('./assistant/assistant.ts', () => ({ runAssistant: vi.fn() }));
+vi.mock('./services/speech.ts', () => ({ speechConfigured: vi.fn(), transcribe: vi.fn(), synthesize: vi.fn() }));
+vi.mock('./platform/limits.ts', async (orig) => {
   const real = await orig<typeof limits>();
   return { ...real, dailyAiBudgetSpent: vi.fn(real.dailyAiBudgetSpent) };
 });
@@ -20,28 +20,48 @@ async function call(options: Parameters<typeof fakeRequest>[0]): Promise<Reply> 
   return reply;
 }
 
-let n = 0;
-const freshIp = () => `192.0.2.${++n}`;
-const post = (url: string, body: unknown, ip = freshIp()) => call({ method: 'POST', url, body, ip });
+const post = (url: string, body: unknown) => call({ method: 'POST', url, body });
 const here = { lat: 28.61, lon: 77.2, name: 'Delhi' };
 
 beforeEach(() => {
   vi.mocked(isBlockedBot).mockResolvedValue(false);
   vi.mocked(speechConfigured).mockReturnValue(true);
-  vi.mocked(runAssistant).mockResolvedValue({ answer: 'Stay in.', verdict: 'avoid', remember: 'I cycle', source: 'gemini', facts: {} as never });
+  vi.mocked(runAssistant).mockResolvedValue({
+    answer: 'Stay in.',
+    verdict: 'avoid',
+    remember: 'I cycle',
+    source: 'gemini',
+    facts: {} as never,
+  });
   vi.mocked(transcribe).mockResolvedValue('Is the air ok?');
   vi.mocked(synthesize).mockResolvedValue('UEFVRElP');
-  stubFetch([['air-quality-api', openMeteoFixture.air], ['api.open-meteo.com', openMeteoFixture.weather]]);
+  stubFetch([
+    ['air-quality-api', openMeteoFixture.air],
+    ['api.open-meteo.com', openMeteoFixture.weather],
+  ]);
 });
 
 describe('/api/ask', () => {
   it('passes the profile, language and live facts to the assistant', async () => {
-    const reply = await post('/api/ask', { question: 'Can I run?', profile: 'asthma', language: 'Hindi', lifestyle: 'I cycle', ...here });
+    const reply = await post('/api/ask', {
+      question: 'Can I run?',
+      profile: 'asthma',
+      language: 'Hindi',
+      lifestyle: 'I cycle',
+      ...here,
+    });
     expect(reply.status).toBe(200);
-    expect(runAssistant).toHaveBeenCalledWith(expect.objectContaining({
-      question: 'Can I run?', profile: 'asthma', language: 'Hindi', lifestyle: 'I cycle', lat: 28.61, lon: 77.2,
-      facts: expect.objectContaining({ place: 'Delhi', pm25: 80 }),
-    }));
+    expect(runAssistant).toHaveBeenCalledWith(
+      expect.objectContaining({
+        question: 'Can I run?',
+        profile: 'asthma',
+        language: 'Hindi',
+        lifestyle: 'I cycle',
+        lat: 28.61,
+        lon: 77.2,
+        facts: expect.objectContaining({ place: 'Delhi', pm25: 80 }),
+      }),
+    );
   });
 
   it('refuses bots with 403 before doing any work', async () => {
@@ -51,10 +71,9 @@ describe('/api/ask', () => {
   });
 
   it('limits a visitor to 60 questions a minute', async () => {
-    const ip = freshIp();
     const statuses: number[] = [];
-    for (let i = 0; i < 61; i++) statuses.push((await post('/api/ask', { question: 'hi', lat: 999, lon: 0 }, ip)).status);
-    expect(statuses.slice(0, 60).every((s) => s === 400)).toBe(true);
+    for (let i = 0; i < 61; i++) statuses.push((await post('/api/ask', { question: 'hi', lat: 999, lon: 0 })).status);
+    expect(statuses.slice(0, 60).every((status) => status === 400)).toBe(true);
     expect(statuses[60]).toBe(429);
   });
 
@@ -70,7 +89,7 @@ describe('/api/ask', () => {
   });
 
   it('rejects an invalid JSON body', async () => {
-    expect((await call({ method: 'POST', url: '/api/ask', rawBody: '{x', ip: freshIp() })).status).toBe(400);
+    expect((await call({ method: 'POST', url: '/api/ask', rawBody: '{x' })).status).toBe(400);
   });
 
   it('turns an assistant error into 400 with its message', async () => {
@@ -81,13 +100,22 @@ describe('/api/ask', () => {
 });
 
 describe('/api/voice', () => {
-  const voice = (extra: object = {}) => post('/api/voice', { audio: 'QUJD', mime: 'audio/webm;codecs=opus', ...here, ...extra });
+  const voice = (extra: object = {}) =>
+    post('/api/voice', { audio: 'QUJD', mime: 'audio/webm;codecs=opus', ...here, ...extra });
 
   it('transcribes, answers and returns spoken audio', async () => {
     const reply = await voice();
-    expect(reply.body).toEqual({ transcript: 'Is the air ok?', answer: 'Stay in.', verdict: 'avoid', remember: 'I cycle', audio: 'UEFVRElP' });
+    expect(reply.body).toEqual({
+      transcript: 'Is the air ok?',
+      answer: 'Stay in.',
+      verdict: 'avoid',
+      remember: 'I cycle',
+      audio: 'UEFVRElP',
+    });
     expect(transcribe).toHaveBeenCalledWith('QUJD', 'audio/webm');
-    expect(runAssistant).toHaveBeenCalledWith(expect.objectContaining({ question: 'Is the air ok?', profile: undefined, language: undefined }));
+    expect(runAssistant).toHaveBeenCalledWith(
+      expect.objectContaining({ question: 'Is the air ok?', profile: undefined, language: undefined }),
+    );
   });
 
   it('skips speech synthesis in low-data mode', async () => {

@@ -1,7 +1,8 @@
+// Shows a plain message on the page when the 3D scene cannot start.
 export function failLoad(message) {
-  const p = document.createElement('p');
-  p.className = 'notice';
-  p.setAttribute('role', 'status');
-  p.textContent = message;
-  document.body.append(p);
+  const notice = document.createElement('p');
+  notice.className = 'notice';
+  notice.setAttribute('role', 'status');
+  notice.textContent = message;
+  document.body.append(notice);
 }

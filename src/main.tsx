@@ -1,18 +1,25 @@
-import { StrictMode } from 'react'
-import { initBotId } from 'botid/client/core'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
-import { ErrorBoundary } from './components/ErrorBoundary'
+import { StrictMode } from 'react';
+import { initBotId } from 'botid/client/core';
+import { createRoot } from 'react-dom/client';
+import App from './App.tsx';
+import { ErrorBoundary } from './components/layout/ErrorBoundary.tsx';
+import './index.css';
 
-createRoot(document.getElementById('root')!).render(
+/** Older versions kept reports in the browser. They are now shared on the server. */
+const OLD_REPORTS_KEY = 'verdair_incident_reports';
+
+const rootElement = document.getElementById('root');
+if (!rootElement) throw new Error('Missing #root element in index.html');
+
+createRoot(rootElement).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
   </StrictMode>,
-)
+);
 
+// Bot checks on the endpoints that cost money or accept public writes.
 initBotId({
   protect: [
     { path: '/api/ask', method: 'POST' },
@@ -21,9 +28,8 @@ initBotId({
   ],
 });
 
-// Reports are shared on the server now; drop the old per-device copy that still named earlier cities.
 try {
-  localStorage.removeItem('verdair_incident_reports');
+  localStorage.removeItem(OLD_REPORTS_KEY);
 } catch {
-  // storage unavailable
+  // Storage is unavailable, so there is nothing to remove.
 }

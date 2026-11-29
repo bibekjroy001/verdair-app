@@ -1,10 +1,10 @@
 import { Readable } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
 import { describe, expect, it } from 'vitest';
-import { clientIp, MAX_BODY_BYTES, PayloadTooLarge, readObject } from './http.ts';
-import { audioType, isBase64, validCoords } from './validate.ts';
-import { anonymise } from './limits.ts';
-import { memoryOverLimit } from './store.ts';
+import { clientIp, MAX_BODY_BYTES, PayloadTooLarge, readObject } from './platform/http.ts';
+import { audioType, isBase64, validCoords } from './platform/validate.ts';
+import { hashIp } from './platform/limits.ts';
+import { memoryOverLimit } from './services/store.ts';
 
 const fakeReq = (headers: Record<string, string>, remote = '10.0.0.1') =>
   ({ headers, socket: { remoteAddress: remote } }) as unknown as IncomingMessage;
@@ -57,9 +57,9 @@ describe('validators', () => {
 
 describe('limits', () => {
   it('hashes IPs consistently without exposing them', () => {
-    expect(anonymise('1.2.3.4')).toBe(anonymise('1.2.3.4'));
-    expect(anonymise('1.2.3.4')).not.toContain('1.2.3.4');
-    expect(anonymise('1.2.3.4')).not.toBe(anonymise('1.2.3.5'));
+    expect(hashIp('1.2.3.4')).toBe(hashIp('1.2.3.4'));
+    expect(hashIp('1.2.3.4')).not.toContain('1.2.3.4');
+    expect(hashIp('1.2.3.4')).not.toBe(hashIp('1.2.3.5'));
   });
   it('in-memory limiter blocks after the limit', () => {
     const results = Array.from({ length: 4 }, () => memoryOverLimit('test:key', 3, 60));

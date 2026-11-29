@@ -1,81 +1,99 @@
+// Draws the two small textures used by the pot: the soft shadow under it and the frost on its rim.
 import * as THREE from 'three';
 
-const FROST_W = 1024;
-const FROST_H = 256;
+const FROST_WIDTH = 1024; // px, wraps around the rim
+const FROST_HEIGHT = 256;
 const FROST_NEEDLES = 1600;
+const BARB_MIN_NEEDLE_LENGTH = 7; // px; shorter needles stay unbranched
+const BARB_LENGTH_SHARE = 0.42; // a barb is this fraction of its needle
+const BARB_SPREAD_ANGLE = 0.65; // radians either side of the needle
+const BARB_START_SHARE = 0.55; // barbs start this far along the needle
+const SHADOW_SIZE = 256; // px
+const SHADOW_CORE_RADIUS = 18; // darkest disc, px
+const SHADOW_FADE_RADIUS = 124; // shadow is fully transparent from here, px
 
 export function createContactShadowTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 124);
-  g.addColorStop(0, 'rgba(15, 23, 42, 0.88)');
-  g.addColorStop(0.36, 'rgba(15, 23, 42, 0.44)');
-  g.addColorStop(0.68, 'rgba(15, 23, 42, 0.12)');
-  g.addColorStop(1, 'rgba(15, 23, 42, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
-  return new THREE.CanvasTexture(c);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SHADOW_SIZE;
+  const context = canvas.getContext('2d');
+  const centre = SHADOW_SIZE / 2;
+  const gradient = context.createRadialGradient(centre, centre, SHADOW_CORE_RADIUS, centre, centre, SHADOW_FADE_RADIUS);
+  gradient.addColorStop(0, 'rgba(15, 23, 42, 0.88)');
+  gradient.addColorStop(0.36, 'rgba(15, 23, 42, 0.44)');
+  gradient.addColorStop(0.68, 'rgba(15, 23, 42, 0.12)');
+  gradient.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+  return new THREE.CanvasTexture(canvas);
 }
 
-// Soft icy band along the upper rim profile
-function drawFrostBand(ctx) {
-  const band = ctx.createLinearGradient(0, 0, 0, FROST_H);
+// A soft icy band along the upper edge of the rim; the needles are drawn on top of it.
+function drawFrostBand(context) {
+  const band = context.createLinearGradient(0, 0, 0, FROST_HEIGHT);
   band.addColorStop(0.0, 'rgba(232, 246, 255, 0)');
   band.addColorStop(0.28, 'rgba(235, 248, 255, 0.28)');
   band.addColorStop(0.46, 'rgba(245, 252, 255, 0.68)');
-  band.addColorStop(0.60, 'rgba(235, 248, 255, 0.30)');
+  band.addColorStop(0.6, 'rgba(235, 248, 255, 0.30)');
   band.addColorStop(1.0, 'rgba(232, 246, 255, 0)');
-  ctx.fillStyle = band;
-  ctx.fillRect(0, 0, FROST_W, FROST_H);
+  context.fillStyle = band;
+  context.fillRect(0, 0, FROST_WIDTH, FROST_HEIGHT);
 }
 
-// Fine dendritic crystal barbs branching off a needle
-function drawCrystalBarbs(ctx, mx, my, angle, len) {
-  const barbLen = len * 0.42;
+// Two thin side branches that make a needle look like a frost crystal.
+// `needle` holds the branch point (x, y), the needle's angle and the needle's length.
+function drawCrystalBarbs(context, needle) {
+  const barbLength = needle.length * BARB_LENGTH_SHARE;
   for (const side of [-1, 1]) {
-    const barbAngle = angle + side * 0.65;
-    ctx.beginPath();
-    ctx.moveTo(mx, my);
-    ctx.lineTo(mx + Math.cos(barbAngle) * barbLen, my + Math.sin(barbAngle) * barbLen);
-    ctx.stroke();
+    const barbAngle = needle.angle + side * BARB_SPREAD_ANGLE;
+    context.beginPath();
+    context.moveTo(needle.x, needle.y);
+    context.lineTo(needle.x + Math.cos(barbAngle) * barbLength, needle.y + Math.sin(barbAngle) * barbLength);
+    context.stroke();
   }
 }
 
-function drawIceNeedle(ctx) {
-  const x = Math.random() * FROST_W;
-  const cy = FROST_H * (0.28 + Math.random() * 0.42);
-  const centerWeight = 1 - Math.abs(cy - FROST_H * 0.46) / (FROST_H * 0.28);
+// Needles are most likely and longest in the middle of the band, where the frost is thickest.
+function drawIceNeedle(context) {
+  const x = Math.random() * FROST_WIDTH;
+  const y = FROST_HEIGHT * (0.28 + Math.random() * 0.42);
+  const centerWeight = 1 - Math.abs(y - FROST_HEIGHT * 0.46) / (FROST_HEIGHT * 0.28);
   if (Math.random() > Math.max(0.15, centerWeight)) return;
 
-  const len = 4 + Math.random() * 14 * centerWeight;
+  const needleLength = 4 + Math.random() * 14 * centerWeight;
   const angle = (Math.random() - 0.5) * Math.PI * 0.85 - Math.PI / 2;
-  const dx = Math.cos(angle) * len;
-  const dy = Math.sin(angle) * len;
+  const tipOffsetX = Math.cos(angle) * needleLength;
+  const tipOffsetY = Math.sin(angle) * needleLength;
 
-  ctx.strokeStyle = `rgba(248, 253, 255, ${0.24 + Math.random() * 0.48})`;
-  ctx.lineWidth = 0.65 + Math.random() * 0.8;
-  ctx.beginPath();
-  ctx.moveTo(x, cy);
-  ctx.lineTo(x + dx, cy + dy);
-  ctx.stroke();
+  context.strokeStyle = `rgba(248, 253, 255, ${0.24 + Math.random() * 0.48})`;
+  context.lineWidth = 0.65 + Math.random() * 0.8;
+  context.beginPath();
+  context.moveTo(x, y);
+  context.lineTo(x + tipOffsetX, y + tipOffsetY);
+  context.stroke();
 
-  if (len > 7) drawCrystalBarbs(ctx, x + dx * 0.55, cy + dy * 0.55, angle, len);
+  if (needleLength <= BARB_MIN_NEEDLE_LENGTH) return;
+  const branchPoint = {
+    x: x + tipOffsetX * BARB_START_SHARE,
+    y: y + tipOffsetY * BARB_START_SHARE,
+    angle,
+    length: needleLength,
+  };
+  drawCrystalBarbs(context, branchPoint);
 }
 
 export function createFrostRimeTexture() {
-  const c = document.createElement('canvas');
-  c.width = FROST_W;
-  c.height = FROST_H;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, FROST_W, FROST_H);
-  drawFrostBand(ctx);
+  const canvas = document.createElement('canvas');
+  canvas.width = FROST_WIDTH;
+  canvas.height = FROST_HEIGHT;
+  const context = canvas.getContext('2d');
+  context.clearRect(0, 0, FROST_WIDTH, FROST_HEIGHT);
+  drawFrostBand(context);
 
-  ctx.lineCap = 'round';
-  for (let i = 0; i < FROST_NEEDLES; i++) drawIceNeedle(ctx);
+  context.lineCap = 'round';
+  for (let i = 0; i < FROST_NEEDLES; i++) drawIceNeedle(context);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  return tex;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
 }

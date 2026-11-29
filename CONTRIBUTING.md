@@ -21,6 +21,8 @@ npm run verify     # strict type-check, oxlint, then every test
 npm run coverage   # fails if coverage drops below the gate in vite.config.ts
 ```
 
+See [docs/TESTING.md](docs/TESTING.md) for where tests live and how to write one.
+
 A change is not finished while either command reports an error or a warning.
 
 ## Rules of the codebase
@@ -30,7 +32,7 @@ These come from `AGENTS.md`; the short version:
 - **Every feature or fix comes with a test.** Fix a bug by writing the failing test first.
 - **Small and plain.** Keep files under about 200 lines and functions under about 25. Use early returns instead of nested `if` ladders.
 - **Strict types.** No `any`, no `@ts-ignore`. Check data that comes from outside the app (network, AI output) before using it.
-- **Pure logic stays pure.** Calculations live in `src/utils/` and never import React.
+- **Pure logic stays pure.** Calculations live in `shared/` (used by the app and the server) or `src/utils/` (app only) and never import React.
 - **Accessible by default.** Use real `<button>`, `<input>`, `<nav>` and `<main>` elements, keep every control reachable by keyboard with a visible focus ring, and announce async updates with `aria-live="polite"`.
 - **No secrets in the repository.** Read keys from environment variables only.
 - **Comments say why**, not what. Delete commented-out code.
