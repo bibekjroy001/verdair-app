@@ -73,4 +73,13 @@ describe('security headers', () => {
     expect(redirect.has[0].value).toBe('verdair.vercel.app');
     expect(redirect.destination).toBe('https://verdair.bibek.co.in/$1');
   });
+
+  it('lets the Turnstile challenge load, frame and connect', () => {
+    const csp = header('Content-Security-Policy');
+    for (const directive of ['script-src', 'frame-src', 'connect-src']) {
+      expect(csp.match(new RegExp(`${directive} [^;]*`))?.[0], directive).toContain(
+        'https://challenges.cloudflare.com',
+      );
+    }
+  });
 });

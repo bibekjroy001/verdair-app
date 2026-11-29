@@ -130,7 +130,7 @@ Response bodies and status codes are in `server/app.ts`.
 
 ## Security and privacy
 
-- **Captcha (removed for now):** the hCaptcha gate is out of the app while it is tested. The original code is in the git tag `captcha-archive`; steps to restore it are in [RESTORE_CAPTCHA.md](RESTORE_CAPTCHA.md).
+- **Cloudflare Turnstile (optional):** when `TURNSTILE_SECRET` is set, the voice, ask and report routes also need a valid single-use token in the `X-Turnstile-Token` header. The page gets one from `src/utils/turnstile.ts` just before it sends the request; the server checks it with Cloudflare in `server/platform/turnstile.ts`. With no secret the check is off. A failed or unreachable check blocks the request.
 - **Bot defence:** Vercel BotID protects the voice, ask and report routes. A plain script request is refused; a real browser passes without a puzzle. This is automated detection, not a visible CAPTCHA.
 - **Rate limits:** deliberately generous so reviewers and testers on a shared network are not blocked: 60 questions per minute per IP, 120 weather, search and neighbourhood requests per minute per IP, and a shared cap of 5,000 questions per day for the whole demo. Reports are limited to 3 per hour per person, and a map cell keeps at most 200 reports. Counters live in Redis (keyed-hash IPs, fixed windows). If Redis is unreachable, a per-instance counter keeps the limits in force instead of switching them off.
 - **Real client IP only:** the limiter reads the platform-set `x-vercel-forwarded-for` (else the socket address), never a caller-supplied `X-Forwarded-For` or `X-Real-IP`, and rejects anything that is not an IP address. IPv6 callers are limited per /64 network, and IPv4-mapped addresses share the IPv4 limit.
