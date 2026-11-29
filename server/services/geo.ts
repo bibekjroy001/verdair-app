@@ -82,7 +82,7 @@ const FETCH_TIMEOUT_MS = 3000;
 const FALLBACK_NAME = 'Your location';
 const REVERSE_TTL_MS = 24 * 60 * 60 * 1000;
 /** The Nominatim service requires a user agent that names the app and tells them how to reach its owner. */
-const OSM_AGENT = 'Verdair/1.0 (+https://verdair.vercel.app)';
+const OSM_AGENT = 'Verdair/1.0 (+https://verdair.bibek.co.in)';
 
 /** Cities, capitals and regions (feature codes like PPLC and ADM1) rank above small places. */
 const isMajorPlace = (result: GeoResult) =>

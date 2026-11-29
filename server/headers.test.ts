@@ -49,7 +49,7 @@ describe('security headers', () => {
 
   it('isolates cross-origin resources and sets no wildcard CORS', () => {
     expect(header('Cross-Origin-Embedder-Policy')).toBe('require-corp');
-    expect(header('Access-Control-Allow-Origin')).toBe('https://verdair.vercel.app');
+    expect(header('Access-Control-Allow-Origin')).toBe('https://verdair.bibek.co.in');
     expect(header('Strict-Transport-Security')).toMatch(/includeSubDomains; preload$/);
   });
 
@@ -57,7 +57,7 @@ describe('security headers', () => {
     expect(JSON.parse(read('vercel.json'))).not.toHaveProperty('rewrites');
     expect(read('public/404.html')).toContain('<h1>Page not found</h1>');
     expect(read('public/sitemap.xml')).toContain('<urlset');
-    expect(read('public/robots.txt')).toContain('Sitemap: https://verdair.vercel.app/sitemap.xml');
+    expect(read('public/robots.txt')).toContain('Sitemap: https://verdair.bibek.co.in/sitemap.xml');
   });
 
   it('gives the entry page a heading, canonical link and social previews', () => {
@@ -66,5 +66,11 @@ describe('security headers', () => {
     for (const tag of ['rel="canonical"', 'property="og:image"', 'name="twitter:card"', 'application/ld+json']) {
       expect(html, tag).toContain(tag);
     }
+  });
+
+  it('sends the old vercel.app address to the custom domain', () => {
+    const [redirect] = JSON.parse(read('vercel.json')).redirects;
+    expect(redirect.has[0].value).toBe('verdair.vercel.app');
+    expect(redirect.destination).toBe('https://verdair.bibek.co.in/$1');
   });
 });

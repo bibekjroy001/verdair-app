@@ -10,6 +10,19 @@
       "maxDuration": 30
     }
   },
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "verdair.vercel.app"
+        }
+      ],
+      "destination": "https://verdair.bibek.co.in/$1",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -52,7 +65,7 @@
         },
         {
           "key": "Access-Control-Allow-Origin",
-          "value": "https://verdair.vercel.app"
+          "value": "https://verdair.bibek.co.in"
         }
       ]
     },
