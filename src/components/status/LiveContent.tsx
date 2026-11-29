@@ -1,9 +1,14 @@
+import { lazy, Suspense } from 'react';
 import type { Nearby, Place } from '../../../shared/types.ts';
 import type { Live, LoadFailure } from '../../hooks/useLiveAir.ts';
-import { DetailsPanel } from '../details/DetailsPanel.tsx';
 import { LoadStatus } from './LoadStatus.tsx';
 import { StatusHeader } from './StatusHeader.tsx';
 import { TodayCard } from './TodayCard.tsx';
+
+// The details sit below the first screen, so they load after the headline is on screen.
+const DetailsPanel = lazy(() =>
+  import('../details/DetailsPanel.tsx').then((module) => ({ default: module.DetailsPanel })),
+);
 
 interface Props {
   live: Live | null;
@@ -33,7 +38,9 @@ export function LiveContent({ live, isLoading, failure, place, nearby, onRetry, 
         headline={display.headline}
       />
       <TodayCard routine={recommendations.routine} fog={fog} />
-      <DetailsPanel live={live} nearby={nearby} onReport={onReport} />
+      <Suspense fallback={null}>
+        <DetailsPanel live={live} nearby={nearby} onReport={onReport} />
+      </Suspense>
     </>
   );
 }

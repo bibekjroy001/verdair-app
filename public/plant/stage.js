@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { failLoad } from './loader.js';
 
-const MAX_PIXEL_RATIO = 2; // sharper than this costs a lot of speed and is hard to see
-const SHADOW_MAP_SIZE = 2048;
+const MAX_PIXEL_RATIO = 1.5; // sharper than this costs a lot of speed and is hard to see
+const SHADOW_MAP_SIZE = 1024;
 const LOW_POWER_SHADOW_MAP_SIZE = 512;
 const ENVIRONMENT_INTENSITY = 0.55;
 const START_BACKGROUND_COLOR = 0xffffff; // the first weather scene replaces this before anything is shown
@@ -45,7 +45,7 @@ function createRenderer() {
   webglRenderer.setSize(window.innerWidth, window.innerHeight);
   webglRenderer.setPixelRatio(LOW_POWER ? 1 : Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   webglRenderer.shadowMap.enabled = true;
-  webglRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  webglRenderer.shadowMap.type = THREE.PCFShadowMap;
   webglRenderer.toneMapping = THREE.ACESFilmicToneMapping;
   webglRenderer.toneMappingExposure = 1.15;
   webglRenderer.outputColorSpace = THREE.SRGBColorSpace;

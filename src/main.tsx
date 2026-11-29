@@ -1,5 +1,4 @@
 import { StrictMode } from 'react';
-import { initBotId } from 'botid/client/core';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/layout/ErrorBoundary.tsx';
@@ -19,14 +18,20 @@ createRoot(rootElement).render(
   </StrictMode>,
 );
 
-// Bot checks on the endpoints that cost money or accept public writes.
-initBotId({
-  protect: [
-    { path: '/api/ask', method: 'POST' },
-    { path: '/api/voice', method: 'POST' },
-    { path: '/api/community/report', method: 'POST' },
-  ],
-});
+// Bot checks on the endpoints that cost money or accept public writes. They only matter once someone asks or
+// reports something, so the library loads after the page is idle instead of during the first paint.
+const startBotChecks = () =>
+  import('botid/client/core').then(({ initBotId }) =>
+    initBotId({
+      protect: [
+        { path: '/api/ask', method: 'POST' },
+        { path: '/api/voice', method: 'POST' },
+        { path: '/api/community/report', method: 'POST' },
+      ],
+    }),
+  );
+if ('requestIdleCallback' in window) window.requestIdleCallback(() => void startBotChecks(), { timeout: 2000 });
+else setTimeout(() => void startBotChecks(), 1);
 
 try {
   localStorage.removeItem(OLD_REPORTS_KEY);
