@@ -28,6 +28,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The hCaptcha gate is gone for good; Cloudflare Turnstile replaces it (see Added).
 
 ### Fixed
+- The AI health prompt no longer tells the model to add diseases that the risk list does not name.
+- Request bodies are limited by bytes, not characters, and a character split across stream chunks is decoded correctly.
+- The dialog's Tab trap covers inputs, links and text areas as well as buttons, and holds focus when nothing inside can take it.
 - AI answers no longer split decimals ("PM2.5 is 216.5" was read as "216. 5").
 - The local hour is read from the reading time, so half-hour zones such as India and Nepal are right, and hourly arrays that start on the previous day are aligned.
 - Missing coordinates return 400 instead of reading as (0, 0); nearby reports cover the full 6 km; IPv6 limits use /64; the prompt-injection scan sees through hidden characters.

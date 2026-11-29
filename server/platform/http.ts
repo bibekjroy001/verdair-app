@@ -36,16 +36,23 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function checkSize(text: string): string {
-  if (text.length > MAX_BODY_BYTES) throw new PayloadTooLarge();
+  if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) throw new PayloadTooLarge();
   return text;
 }
 
 const parseJson = (text: string): unknown => (text ? JSON.parse(text) : {});
 
+/** Collects raw bytes and decodes once at the end, so multi-byte characters split across chunks stay intact. */
 async function readStream(req: IncomingMessage): Promise<string> {
-  let text = '';
-  for await (const chunk of req) text = checkSize(text + chunk);
-  return text;
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of req) {
+    const part = Buffer.from(chunk);
+    bytes += part.length;
+    if (bytes > MAX_BODY_BYTES) throw new PayloadTooLarge();
+    chunks.push(part);
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 /** Vercel may already have parsed the body, while node:http has not. Both work, and the stream is read only once. */

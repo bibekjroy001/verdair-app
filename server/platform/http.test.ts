@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { clientIp, readBody, readObject, sendJson, sendPreflight, MAX_BODY_BYTES } from './http.ts';
 import { fakeRequest, fakeResponse } from '../testHelpers.ts';
@@ -52,6 +53,30 @@ describe('readObject', () => {
     expect(await readObject(withBody('{"a":3}'))).toEqual({ a: 3 });
     expect(await readObject(withBody(''))).toEqual({});
     await expect(readObject(withBody('x'.repeat(MAX_BODY_BYTES + 1)))).rejects.toThrow();
+  });
+});
+
+describe('body size and decoding', () => {
+  it('counts bytes, not characters, against the limit', async () => {
+    const threeByteChars = '€'.repeat(Math.floor(MAX_BODY_BYTES / 3) + 1); // fewer characters than the limit, more bytes
+    expect(threeByteChars.length).toBeLessThan(MAX_BODY_BYTES);
+    await expect(readObject(withBody(threeByteChars))).rejects.toThrow();
+  });
+
+  it('keeps a character that is split across two stream chunks intact', async () => {
+    const bytes = Buffer.from('{"city":"Zürich 🌿"}');
+    const split = bytes.indexOf(0xc3) + 1; // between the two bytes of "ü"
+    const stream = Object.assign(Readable.from([bytes.subarray(0, split), bytes.subarray(split)]), {
+      headers: {},
+    }) as unknown as IncomingMessage;
+    expect(await readObject(stream)).toEqual({ city: 'Zürich 🌿' });
+  });
+
+  it('stops reading a stream that grows past the limit', async () => {
+    const stream = Object.assign(Readable.from([Buffer.alloc(MAX_BODY_BYTES), Buffer.alloc(1)]), {
+      headers: {},
+    }) as unknown as IncomingMessage;
+    await expect(readObject(stream)).rejects.toThrow();
   });
 });
 
