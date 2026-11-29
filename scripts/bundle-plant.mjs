@@ -16,7 +16,8 @@ await build({
     outDir: PLANT_DIR,
     emptyOutDir: false,
     lib: { entry: 'public/plant/main.js', formats: ['es'], fileName: () => 'app.js' },
-    rollupOptions: { external: ['three'] },
+    minify: true,
+    rollupOptions: { external: ['three'], output: { minify: true } },
   },
 });
 
