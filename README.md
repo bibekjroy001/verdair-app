@@ -15,7 +15,7 @@ Built for **PromptWars Challenge 06, Urban Air Quality Assistant**. The person i
 - **Context-aware advice.** Place, local hour, season, temperature, the person's lifestyle and profile (child, elder, athlete, asthma) and neighbourhood reports within 6 km all feed the answer.
 - **Safe by construction.** Fixed rules set a minimum verdict (go, caution, avoid). The AI words the advice and can only make it stricter.
 - **Voice.** Tap the plant and ask a question. The server transcribes, answers from live data and speaks back.
-- **Bot and abuse protection.** Vercel BotID and per-visitor rate limits guard the paid routes.
+- **Bot and abuse protection.** Vercel BotID, an optional Cloudflare Turnstile challenge and per-visitor rate limits guard the voice, ask and report routes.
 
 The plant, its colour and the page background follow the weather at the chosen place. If live data is unavailable the app says so instead of showing a sample scene.
 
@@ -63,7 +63,7 @@ src/            React app: components/, hooks/, utils/; each test sits next to i
 public/plant/   The 3D plant page (plain ES modules, Three.js from a CDN; bundled by scripts/bundle-plant.mjs on build)
 scripts/        Build and tooling scripts
 docs/           ARCHITECTURE.md (flows, API, domain rules, security), DEPLOYMENT.md (domain, headers, DNS),
-                TESTING.md, SECURITY_PLAN.md, INSPECTION_FINDINGS.md (review ledger), RESTORE_CAPTCHA.md
+                TESTING.md, SECURITY_PLAN.md, INSPECTION_FINDINGS.md (review ledger)
 ```
 
 ## More

@@ -1,6 +1,7 @@
 import type { MutableRefObject } from 'react';
 import { isSlowConnection } from '../utils/connection.ts';
 import { blobToBase64 } from '../utils/recordSpeech.ts';
+import { humanHeaders } from '../utils/turnstile.ts';
 
 export interface VoiceLocation {
   name: string;
@@ -24,7 +25,7 @@ export async function postVoice(
 ): Promise<VoiceReply> {
   const response = await fetch('/api/voice', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await humanHeaders()) },
     body: JSON.stringify({
       audio: await blobToBase64(clip.blob),
       mime: clip.mime,

@@ -43,6 +43,14 @@ _dmarc.verdair  TXT  "v=DMARC1; p=reject"
 
 Turn on DNSSEC in Cloudflare and copy its DS record to the registrar.
 
+## Cloudflare Turnstile
+
+1. In the Cloudflare dashboard open **Turnstile** and add a widget for `verdair.bibek.co.in` (Managed mode).
+2. In the Vercel project settings add `TURNSTILE_SECRET` (the secret key) and `VITE_TURNSTILE_SITEKEY` (the site key), for Production.
+3. Redeploy. The site key is baked in at build time, so setting it without a redeploy does nothing.
+
+With neither key set, the check is off and BotID still runs. With only the secret set, every voice, ask and report request is refused, because the page has no key to ask for a token. To test locally use Cloudflare's dummy keys: site key `1x00000000000000000000AA` and secret `1x0000000000000000000000000000000AA` always pass.
+
 ## Plant rendering cost
 
 `public/plant/stage.js` detects software rendering (`SwiftShader`, `llvmpipe`) and then drops anti-aliasing, uses a 512 px shadow map and `animate.js` draws at 30 fps. Frames stop while the tab is hidden or the plant is off screen. To make the plant cheaper or sharper for everyone, change `MAX_PIXEL_RATIO` and `SHADOW_MAP_SIZE` at the top of `stage.js`.

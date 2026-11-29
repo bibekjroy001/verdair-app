@@ -6,12 +6,18 @@ import { isBlockedBot } from './platform/botGuard.ts';
 import { errorMessage } from './platform/errors.ts';
 import { readBody, sendJson, type RouteContext } from './platform/http.ts';
 import { dailyAiBudgetSpent, tooManyRequests } from './platform/limits.ts';
+import { turnstileRejects } from './platform/turnstile.ts';
 import { audioType, isBase64, MAX_AUDIO_CHARS, readCoords, toCoord } from './platform/validate.ts';
 import { speechConfigured, synthesize, transcribe } from './services/speech.ts';
 
 const REPORT_RETRY_SECONDS = 3600;
 const EMPTY_QUESTION = 'Please type a question.';
 const NOT_HUMAN = 'Could not verify that you are human. Please reload the page and try again.';
+
+/** BotID (automated clients) and Cloudflare Turnstile (a solved challenge) must both pass. */
+async function failsHumanCheck(req: RouteContext['req']): Promise<boolean> {
+  return (await isBlockedBot(req)) || (await turnstileRejects(req));
+}
 
 interface Refusal {
   status: number;
@@ -20,7 +26,7 @@ interface Refusal {
 
 /** Checks for a bot, then the visitor's own limit, then the daily budget. Returns why the request is refused, or null. */
 async function findRefusal({ req, ip }: RouteContext): Promise<Refusal | null> {
-  if (await isBlockedBot(req)) return { status: 403, error: NOT_HUMAN };
+  if (await failsHumanCheck(req)) return { status: 403, error: NOT_HUMAN };
   if (await tooManyRequests('ai', ip))
     return { status: 429, error: 'Too many questions. Please try again in a minute.' };
   if (await dailyAiBudgetSpent())
@@ -127,7 +133,7 @@ export const handleAsk = (context: RouteContext) => handleQuestion(context, 'typ
 export const handleVoice = (context: RouteContext) => handleQuestion(context, 'voice');
 
 export async function handleReport({ req, res, ip }: RouteContext) {
-  if (await isBlockedBot(req)) return sendJson(res, 403, { error: NOT_HUMAN });
+  if (await failsHumanCheck(req)) return sendJson(res, 403, { error: NOT_HUMAN });
   const body = await readBody(req, res);
   if (!body) return;
   // We do not use readCoords here: submitReport must name a bad category before a bad place.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../utils/errors.ts';
+import { humanHeaders } from '../utils/turnstile.ts';
 
 interface Coords {
   lat: number;
@@ -13,7 +14,7 @@ const SEND_ERROR = 'Could not send your report. Please try again.';
 async function postReport(category: string, coords: Coords) {
   const response = await fetch('/api/community/report', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await humanHeaders()) },
     body: JSON.stringify({ category, ...coords }),
   });
   if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || SEND_ERROR);

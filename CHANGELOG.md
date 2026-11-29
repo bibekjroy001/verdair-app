@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Cloudflare Turnstile on the voice, ask and report routes. It switches on when `TURNSTILE_SECRET` and `VITE_TURNSTILE_SITEKEY` are set, and runs alongside BotID. CSP allows `challenges.cloudflare.com`.
 - Custom domain `verdair.bibek.co.in`; the old `verdair.vercel.app` address redirects to it. `docs/DEPLOYMENT.md` covers deploys, the address, headers and DNS, and `server/siteAddress.test.ts` keeps every file on the same address.
 - A real `404.html`, `sitemap.xml`, a canonical link, Open Graph and Twitter tags, JSON-LD and a social preview image. The page keeps one `h1` while the readings load or fail.
 - `scripts/bundle-plant.mjs` packs the plant page's modules into one minified file on build.
@@ -24,7 +25,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The app is light-only by design (the dead dark-mode styles are gone).
 - The filter-box time now grows with the AQI, and the mask card uses one consistent dose.
 - The 3D plant loads after the page content has painted, and its shaders compile in parallel. Leaf and droplet transmission was replaced with cheaper transparency and a faint glow. Together these cut blocking time from about 1.6 s to about 80 ms.
-- The hCaptcha gate was removed while the app is tested. The original code is in the git tag `captcha-archive`, with steps to restore it in `docs/RESTORE_CAPTCHA.md`.
+- The hCaptcha gate is gone for good; Cloudflare Turnstile replaces it (see Added).
 
 ### Fixed
 - AI answers no longer split decimals ("PM2.5 is 216.5" was read as "216. 5").
