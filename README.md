@@ -7,7 +7,26 @@ A talking plant that shows how clean the air is in any city and answers spoken q
 
 Live: https://verdair.bibek.co.in
 
-Built for **PromptWars Challenge 06, Urban Air Quality Assistant**. The person it serves is a city resident who wants to know, in plain words, whether the air is safe right now and what to do about it.
+## Chosen vertical
+
+**PromptWars Challenge 06: Urban Air Quality Assistant.** The persona is a family or neighbourhood in a smog-hit city that wants to know, in plain words, whether the air is safe right now and what to change today. How each part of the brief is met:
+
+| The brief asks for | Where Verdair does it |
+|---|---|
+| Help families and communities through winter smog | Live AQI verdict per city, stricter limits for children, older people and asthma, and anonymous neighbourhood smoke reports within 6 km |
+| Low-emission daily routines | Routine and commute questions get one routine fitted to the person's lifestyle and today's cleanest time window |
+| Indoor air quality hacks | Indoor questions get two tips from a fixed, vetted list (`server/assistant/prompts.ts`), also when the AI is down |
+| Sustainable alternatives | Each routine answer names one alternative, such as metro instead of a car, or LPG instead of burning wood |
+| Tailored to location and lifestyle | Place, local hour, season, weather, remembered lifestyle and nearby reports feed every answer |
+| Explain the direct impact of choices | CO2 per km for each transport mode (`shared/advice/lowEmission.ts`) turns a change into grams saved, stated as an estimate |
+
+## Approach and logic
+
+1. **Facts first.** The server fetches live air and weather for the chosen place and builds one facts object (AQI, PM2.5, best and worst hour, season, nearby reports).
+2. **Rules set the floor.** `shared/advice/askRules.ts` turns AQI and the person's group into a verdict (go, caution, avoid). Sensitive groups get lower limits.
+3. **The AI explains, it does not decide.** The model gets only those facts plus fixed lists (indoor tips, transport CO2) and must answer in under 55 words. It may make the verdict stricter, never milder. Myth tips (steam, bowls of water, houseplants) are removed from its answer.
+4. **Graceful fallback.** With no AI key, a timeout or a spent daily budget, the rule-based answer is used, so the app always gives safe advice.
+5. **Memory stays in the browser.** Lifestyle facts the person says aloud are kept in local storage, shown on screen and removable with one tap.
 
 ## How it works
 
@@ -25,7 +44,7 @@ The plant, its colour and the page background follow the weather at the chosen p
 | <img src="docs/screenshots/gallery/riyadh-dust.jpg" alt="Riyadh" /><br>**Riyadh**: dust storm, AQI 532. | <img src="docs/screenshots/gallery/delhi-smog.jpg" alt="New Delhi" /><br>**New Delhi**: smog, AQI 221. |
 | <img src="docs/screenshots/gallery/jakarta-rain.jpg" alt="Jakarta" /><br>**Jakarta**: rain showers. | <img src="docs/screenshots/gallery/reykjavik-clear.jpg" alt="Reykjavik" /><br>**Reykjavik**: clean air, AQI 8. |
 
-**Assumptions**
+## Assumptions
 
 - Open-Meteo is modelled data and can understate very local fog or smoke.
 - CPCB breakpoints are applied to the current reading, not a 24-hour average.

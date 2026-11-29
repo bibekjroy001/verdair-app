@@ -14,6 +14,7 @@ interface Props {
 }
 
 const LINK = `${UNDERLINED} ${FOCUS}`;
+const NEW_TAB = <span className="sr-only"> (opens in a new tab)</span>;
 
 /** Open-Meteo asks for credit (CC BY 4.0) and OpenStreetMap for its copyright notice wherever its place names are shown. */
 function Attribution({ source }: { source: string }) {
@@ -22,10 +23,12 @@ function Attribution({ source }: { source: string }) {
       Readings from{' '}
       <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className={LINK}>
         Open-Meteo.com
+        {NEW_TAB}
       </a>{' '}
       (CC BY 4.0). Place names &copy;{' '}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className={LINK}>
         OpenStreetMap contributors
+        {NEW_TAB}
       </a>
       . Advice is {source === 'rules' ? 'rule-based' : 'written by AI'}.
     </p>

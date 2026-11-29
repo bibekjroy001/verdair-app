@@ -42,8 +42,8 @@ describe('DetailsPanel', () => {
   it('credits Open-Meteo and OpenStreetMap with real, safe links', async () => {
     view();
     await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
-    const meteo = screen.getByRole('link', { name: 'Open-Meteo.com' });
-    const osm = screen.getByRole('link', { name: 'OpenStreetMap contributors' });
+    const meteo = screen.getByRole('link', { name: /^Open-Meteo\.com\s*\(opens in a new tab\)$/ });
+    const osm = screen.getByRole('link', { name: /^OpenStreetMap contributors\s*\(opens in a new tab\)$/ });
     expect(meteo).toHaveAttribute('href', 'https://open-meteo.com/');
     expect(osm).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
     for (const link of [meteo, osm]) expect(link).toHaveAttribute('rel', 'noopener noreferrer');
