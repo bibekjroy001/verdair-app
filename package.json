@@ -30,7 +30,7 @@
     "prepare": "node scripts/install-hooks.mjs",
     "dev": "vite",
     "api": "node --env-file=.env server/index.ts",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/bundle-plant.mjs",
     "typecheck": "tsc -b",
     "verify": "tsc -b && oxlint --deny-warnings src server api shared public/plant && vitest run",
     "test": "vitest run",

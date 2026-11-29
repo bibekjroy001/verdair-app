@@ -40,4 +40,31 @@ describe('security headers', () => {
     expect(html).not.toMatch(/<style|\sstyle=|\sonclick=/);
     expect(html.match(/<script(?![^>]*\ssrc=)[^>]*>/g)).toEqual(['<script type="importmap">']);
   });
+
+  it('allows no inline styles and starts from a closed default', () => {
+    const csp = header('Content-Security-Policy');
+    expect(csp).toContain("default-src 'none'");
+    expect(csp.match(/style-src [^;]*/)?.[0]).toBe("style-src 'self'");
+  });
+
+  it('isolates cross-origin resources and sets no wildcard CORS', () => {
+    expect(header('Cross-Origin-Embedder-Policy')).toBe('require-corp');
+    expect(header('Access-Control-Allow-Origin')).toBe('https://verdair.vercel.app');
+    expect(header('Strict-Transport-Security')).toMatch(/includeSubDomains; preload$/);
+  });
+
+  it('returns real 404s and a real sitemap instead of an app-shell catch-all', () => {
+    expect(JSON.parse(read('vercel.json'))).not.toHaveProperty('rewrites');
+    expect(read('public/404.html')).toContain('<h1>Page not found</h1>');
+    expect(read('public/sitemap.xml')).toContain('<urlset');
+    expect(read('public/robots.txt')).toContain('Sitemap: https://verdair.vercel.app/sitemap.xml');
+  });
+
+  it('gives the entry page a heading, canonical link and social previews', () => {
+    const html = read('index.html');
+    expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+    for (const tag of ['rel="canonical"', 'property="og:image"', 'name="twitter:card"', 'application/ld+json']) {
+      expect(html, tag).toContain(tag);
+    }
+  });
 });
