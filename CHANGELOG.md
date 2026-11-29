@@ -28,6 +28,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The hCaptcha gate is gone for good; Cloudflare Turnstile replaces it (see Added).
 
 ### Fixed
+- Fingerprinted build assets under `/assets/` are cached for a year (`immutable`), and CI now also checks formatting and prints the Node version.
 - The AI health prompt no longer tells the model to add diseases that the risk list does not name.
 - Request bodies are limited by bytes, not characters, and a character split across stream chunks is decoded correctly.
 - The dialog's Tab trap covers inputs, links and text areas as well as buttons, and holds focus when nothing inside can take it.
