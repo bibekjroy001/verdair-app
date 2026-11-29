@@ -15,15 +15,22 @@ function failureText(failure: LoadFailure, placeName?: string): string {
   return `Too many requests. Please wait ${seconds} ${seconds === 1 ? 'second' : 'seconds'} and try again.`;
 }
 
+/** Until the readings load, this heading is the page's only h1; StatusHeader takes over afterwards. */
+const PAGE_HEADING = <h1 className="sr-only">Verdair air quality</h1>;
+
 export function LoadStatus({ failure, placeName, onRetry }: Props) {
   if (!failure)
     return (
-      <p role="status" className="sr-only">
-        Reading the air around you
-      </p>
+      <>
+        {PAGE_HEADING}
+        <p role="status" className="sr-only">
+          Reading the air around you
+        </p>
+      </>
     );
   return (
     <div className="mt-8 px-4 text-center max-w-xl">
+      {PAGE_HEADING}
       <p role="alert" className={`text-lg ${TEXT_STRONG}`}>
         {failureText(failure, placeName)}
       </p>

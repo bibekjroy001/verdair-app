@@ -45,7 +45,7 @@ describe('App', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Reading the air around you');
     expect(screen.getByRole('combobox')).toHaveAccessibleName(/Finding your location/);
     pending.resolve(jsonResponse(livePayload()));
-    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /: / })).toBeInTheDocument();
     expect(container.firstElementChild).toHaveAttribute('aria-busy', 'false');
   });
 
@@ -102,7 +102,7 @@ describe('App', () => {
 
   it('starts with a skip link that moves focus to the main content', async () => {
     render(<App />);
-    await screen.findByRole('heading', { level: 1 });
+    await screen.findByRole('heading', { level: 1, name: /: / });
     await userEvent.tab();
     const skip = screen.getByRole('link', { name: 'Skip to main content' });
     expect(skip).toHaveFocus();
@@ -112,7 +112,7 @@ describe('App', () => {
 
   it('loads a city picked from search', async () => {
     render(<App />);
-    await screen.findByRole('heading', { level: 1 });
+    await screen.findByRole('heading', { level: 1, name: /: / });
     await userEvent.type(screen.getByRole('combobox'), 'pun');
     await userEvent.click(await screen.findByRole('option', { name: /Pune/ }));
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveAccessibleName('Search for a city. Showing Pune'));
