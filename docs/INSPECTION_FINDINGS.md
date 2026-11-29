@@ -1,5 +1,8 @@
 # Inspection findings
 
+> **Historical record.** This ledger was written against an earlier version of the app (525 tests). Many items below are fixed since; the current state is in the [changelog](../CHANGELOG.md), and the current suite runs 1,100+ tests with `npm run verify`. Do not act on an item here without checking it against the code first.
+
+
 Two strict reviewers audited the app on 29 November 2026: one ran it end to end (browser plus API), the other read the code and the test suite and ran mutation tests on a copy. This file lists every defect they confirmed, merged and ranked. "Fixed" boxes are ticked as each item is closed.
 
 | Reviewer | Area | Score (their estimate) |

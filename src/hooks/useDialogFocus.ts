@@ -13,15 +13,20 @@ function useFocusRestore(isOpen: boolean, dialogRef: DialogRef) {
 }
 
 /** Wraps Tab and Shift+Tab inside the dialog so focus cannot leave a modal. */
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 function trapTab(event: KeyboardEvent, dialog: HTMLElement) {
-  const buttons = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled])')];
-  const firstButton = buttons[0];
-  const lastButton = buttons[buttons.length - 1];
+  const controls = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const first = controls[0];
+  const last = controls[controls.length - 1];
   const active = document.activeElement;
-  const isLeaving = event.shiftKey ? active === firstButton || active === dialog : active === lastButton;
+  // With nothing focusable inside, Tab must still not leave the dialog.
+  if (!first) return event.preventDefault();
+  const isLeaving = event.shiftKey ? active === first || active === dialog : active === last;
   if (!isLeaving) return;
   event.preventDefault();
-  (event.shiftKey ? lastButton : firstButton)?.focus();
+  (event.shiftKey ? last : first).focus();
 }
 
 function useDialogKeys(isOpen: boolean, onClose: () => void, dialogRef: DialogRef) {
