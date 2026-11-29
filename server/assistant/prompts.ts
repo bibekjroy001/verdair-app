@@ -20,3 +20,7 @@ export const INDOOR_HACKS = [
   'Run the kitchen fan before lighting the stove, and cook with the fan on',
   'No incense, mosquito coils, candles or burning anything indoors',
 ];
+
+/** Added to the prompt when the visitor turns on Simple answers. The numbers stay real; only the wording gets easier. */
+export const SIMPLE_STYLE_LINE =
+  'STYLE: SIMPLE. Write for a 10-year-old: short everyday words, at most 2 short sentences, no jargon or abbreviations (say "tiny dust" instead of PM2.5). Keep the real numbers and the same advice.';

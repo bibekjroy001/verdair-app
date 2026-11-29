@@ -9,6 +9,7 @@ interface AssistantInput {
   profile?: unknown;
   language?: unknown;
   lifestyle?: unknown;
+  simple?: boolean;
   lat: number;
   lon: number;
   facts: AskFacts;
@@ -54,7 +55,12 @@ async function fileReport(report: ReportCategory, result: AskResult, input: Assi
 /** One entry point for typed and spoken questions: adds season and neighbourhood context, and files voice reports. */
 export async function runAssistant(input: AssistantInput): Promise<AskResult | { error: string }> {
   const { question, profile, language, facts, lat, lon } = input;
-  const context = { lifestyle: input.lifestyle, season: seasonNote(input), community: await nearbySummary(lat, lon) };
+  const context = {
+    lifestyle: input.lifestyle,
+    simple: input.simple,
+    season: seasonNote(input),
+    community: await nearbySummary(lat, lon),
+  };
   const result = await answerQuestion({ question, profile, language, facts, context });
   if ('error' in result || !result.report) return result;
   // A real question that mentions smoke is not a report.

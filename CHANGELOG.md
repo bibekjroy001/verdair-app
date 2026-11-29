@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- High contrast and Simple answers toggles in the header (saved in the browser). Simple answers adds an easy-words style line to the AI prompt for spoken questions.
+- A criteria table in the README.
 - Cloudflare Turnstile on the voice, ask and report routes. It switches on when `TURNSTILE_SECRET` and `VITE_TURNSTILE_SITEKEY` are set, and runs alongside BotID. CSP allows `challenges.cloudflare.com`.
 - Custom domain `verdair.bibek.co.in`; the old `verdair.vercel.app` address redirects to it. `docs/DEPLOYMENT.md` covers deploys, the address, headers and DNS, and `server/siteAddress.test.ts` keeps every file on the same address.
 - A real `404.html`, `sitemap.xml`, a canonical link, Open Graph and Twitter tags, JSON-LD and a social preview image. The page keeps one `h1` while the readings load or fail.

@@ -23,3 +23,26 @@
   background: rgba(140, 140, 145, 0.3);
   border-radius: 9999px;
 }
+
+/* High contrast (toggle in the header sets data-contrast on <html>): solid white page, black text, strong borders and
+   focus rings. This sits outside the Tailwind layers on purpose, so it wins over the utility classes. */
+html[data-contrast='high'] #root > div {
+  background-color: #fff !important;
+}
+html[data-contrast='high']
+  :is(.text-zinc-600, .text-zinc-700, .text-zinc-800, .text-zinc-900, .text-emerald-800):not([aria-pressed='true']) {
+  color: #000;
+}
+html[data-contrast='high'] [class*='bg-white/']:not([aria-pressed='true']) {
+  background-color: #fff;
+}
+html[data-contrast='high'] [class*='border-black'] {
+  border-color: #000;
+}
+html[data-contrast='high'] :focus-visible {
+  outline: 3px solid #000;
+  outline-offset: 2px;
+}
+html[data-contrast='high'] a {
+  text-decoration: underline;
+}

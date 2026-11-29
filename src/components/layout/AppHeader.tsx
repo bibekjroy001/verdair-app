@@ -1,5 +1,6 @@
 import type { Place } from '../../../shared/types.ts';
 import { LocationBar } from '../location/LocationBar.tsx';
+import { AccessibilityControls } from './AccessibilityControls.tsx';
 
 interface Props {
   placeName: string;
@@ -13,6 +14,7 @@ export function AppHeader({ placeName, onSelectPlace }: Props) {
         <div className="font-bold text-sm tracking-tight text-zinc-900 shrink-0">Verdair</div>
         <LocationBar currentLocationName={placeName} onSelectLocation={onSelectPlace} />
       </div>
+      <AccessibilityControls />
     </header>
   );
 }

@@ -1,6 +1,7 @@
 import type { MutableRefObject } from 'react';
 import { isSlowConnection } from '../utils/connection.ts';
 import { blobToBase64 } from '../utils/recordSpeech.ts';
+import { readPreference } from '../utils/preferences.ts';
 import { humanHeaders } from '../utils/turnstile.ts';
 
 export interface VoiceLocation {
@@ -31,6 +32,7 @@ export async function postVoice(
       mime: clip.mime,
       lifestyle,
       lowData: isSlowConnection(),
+      simple: readPreference('simpleAnswers'),
       ...location,
     }),
   });

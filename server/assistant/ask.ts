@@ -13,7 +13,7 @@ import { isReportCategory, type ReportCategory } from '../../shared/input/commun
 import { sanitizeAndGuardPrompt } from '../../shared/input/security.ts';
 import { summaryForPrompt, type CommunitySummary } from '../community/community.ts';
 import { generateJson } from '../services/llm.ts';
-import { INDOOR_HACKS, SYSTEM_PROMPT } from './prompts.ts';
+import { INDOOR_HACKS, SIMPLE_STYLE_LINE, SYSTEM_PROMPT } from './prompts.ts';
 import { splitSentences } from './sentences.ts';
 
 export const LANGUAGES = ['English', 'Hindi', 'Bengali', 'Assamese', 'Nepali'] as const;
@@ -38,6 +38,8 @@ export interface AskFacts {
 
 export interface AskContext {
   lifestyle?: unknown;
+  /** The visitor asked for short, everyday words. */
+  simple?: boolean;
   season: string;
   community: CommunitySummary;
 }
@@ -128,6 +130,7 @@ function buildPrompt({ question, lifestyle, profile, language, facts, context }:
   const transport = Object.fromEntries(TRANSPORT.map((mode) => [mode.label, mode.gramsPerKm]));
   return [
     ...(INDOOR_TOPIC.test(question) ? [INDOOR_TOPIC_LINE] : []),
+    ...(context.simple ? [SIMPLE_STYLE_LINE] : []),
     `FACTS: ${JSON.stringify(facts)}`,
     `SEASON: ${context.season}`,
     `COMMUNITY: ${summaryForPrompt(context.community)}`,
