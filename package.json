@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "A talking plant that shows the air quality of any city and answers spoken questions about air, health and greener daily routines.",
   "license": "MIT",
-  "homepage": "https://verdair.vercel.app",
+  "homepage": "https://verdair.bibek.co.in",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/bibekjroy001/verdair-app.git"

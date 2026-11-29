@@ -5,7 +5,7 @@
 
 A talking plant that shows how clean the air is in any city and answers spoken questions about air, health and greener daily routines.
 
-Live: https://verdair.vercel.app
+Live: https://verdair.bibek.co.in
 
 Built for **PromptWars Challenge 06, Urban Air Quality Assistant**. The person it serves is a city resident who wants to know, in plain words, whether the air is safe right now and what to do about it.
 

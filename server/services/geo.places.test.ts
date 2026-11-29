@@ -161,7 +161,7 @@ describe('resolvePlace names', () => {
       await resolvePlace({ mode: 'gps', latitude: 18.52043, longitude: 73.85674 }, '203.0.113.9');
       const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { headers: Record<string, string> }];
       expect(url).toContain('lat=18.52&lon=73.86');
-      expect(init.headers['User-Agent']).toBe('Verdair/1.0 (+https://verdair.vercel.app)');
+      expect(init.headers['User-Agent']).toBe('Verdair/1.0 (+https://verdair.bibek.co.in)');
     } finally {
       vi.unstubAllGlobals();
     }
