@@ -50,8 +50,14 @@ describe('StatusHeader', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Extreme heat');
   });
 
-  it('adds the location note next to the place name', () => {
-    render(<StatusHeader {...base} locationNote="your GPS location" />);
-    expect(screen.getByText(/New Delhi/, { selector: 'p' })).toHaveTextContent('New Delhi · your GPS location');
+  it('shows the readings in their own section, apart from the headline', () => {
+    render(<StatusHeader {...base} />);
+    expect(screen.getByRole('region', { name: 'Current readings' })).toHaveTextContent('AQI 120');
+    expect(screen.getByRole('region', { name: 'Air quality now' })).not.toHaveTextContent('AQI 120');
+  });
+
+  it('shows only the place name above the headline', () => {
+    render(<StatusHeader {...base} />);
+    expect(screen.getByText(/New Delhi/, { selector: 'p' })).toHaveTextContent(/^New Delhi$/);
   });
 });

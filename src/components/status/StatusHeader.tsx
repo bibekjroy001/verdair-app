@@ -12,7 +12,6 @@ interface StatusHeaderProps {
   condition: string;
   feelsLike?: number;
   headline: { label: string; tone: AqiTone };
-  locationNote?: string;
 }
 
 const TONE: Record<AqiTone, string> = {
@@ -36,27 +35,37 @@ function updatedNote(isLoading: boolean, observedAt?: string): string {
   return localTime ? `As of ${localTime} local time` : '';
 }
 
+/** The numbers behind the headline, in their own spaced section under a thin line. */
+function Readings(props: Omit<StatusHeaderProps, 'plantState' | 'headline' | 'locationName'>) {
+  const { aqi, temperature, feelsLike, condition, isLoading, observedAt } = props;
+  return (
+    <section aria-label="Current readings" className={`${CONTENT_COLUMN} mt-10 text-center`}>
+      <div className="border-t border-black/[0.08] pt-5">
+        <p className={`text-sm ${TEXT_SUBTLE}`} aria-live="polite">
+          AQI {aqi} &middot; {Math.round(temperature)}&deg;C{feelsLikeNote(temperature, feelsLike)} &middot; {condition}{' '}
+          &middot; {updatedNote(isLoading, observedAt)}
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export function StatusHeader(props: StatusHeaderProps) {
-  const { plantState, aqi, temperature, observedAt, isLoading, locationName, condition, feelsLike, headline } = props;
-  const { locationNote } = props;
+  const { plantState, locationName, headline } = props;
   const { label, tone } = headline;
 
   return (
-    <section aria-label="Air quality now" className={`${CONTENT_COLUMN} mt-6 text-center`}>
-      <p className={`text-sm font-medium ${TEXT_SUBTLE}`}>
-        {locationName}
-        {locationNote && <span className="font-normal"> &middot; {locationNote}</span>}
-      </p>
-      <h1 className={`mt-1 text-5xl font-bold tracking-tight ${TONE[tone]}`}>
-        <span className="sr-only">{locationName}:</span> {label}
-      </h1>
-      <p className={`mt-3 text-lg leading-snug ${TEXT_STRONG}`} aria-live="polite">
-        {plantState.sentence}
-      </p>
-      <p className={`mt-3 text-sm ${TEXT_SUBTLE}`} aria-live="polite">
-        AQI {aqi} &middot; {Math.round(temperature)}&deg;C{feelsLikeNote(temperature, feelsLike)} &middot; {condition}{' '}
-        &middot; {updatedNote(isLoading, observedAt)}
-      </p>
-    </section>
+    <>
+      <section aria-label="Air quality now" className={`${CONTENT_COLUMN} mt-6 text-center`}>
+        <p className={`text-sm font-medium ${TEXT_SUBTLE}`}>{locationName}</p>
+        <h1 className={`mt-1 text-5xl font-bold tracking-tight ${TONE[tone]}`}>
+          <span className="sr-only">{locationName}:</span> {label}
+        </h1>
+        <p className={`mt-3 text-lg leading-snug ${TEXT_STRONG}`} aria-live="polite">
+          {plantState.sentence}
+        </p>
+      </section>
+      <Readings {...props} />
+    </>
   );
 }

@@ -65,7 +65,8 @@ describe('App', () => {
     render(<App />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Jaipur: Moderate' })).toBeInTheDocument();
     expect(screen.getByRole('combobox')).toHaveAccessibleName('Search for a city. Showing Jaipur');
-    expect(screen.getByRole('region', { name: 'Air quality now' })).toHaveTextContent('approximate, from your network');
+    expect(screen.getByRole('region', { name: 'Air quality now' })).not.toHaveTextContent('approximate');
+    expect(screen.getByRole('region', { name: 'Current readings' })).toHaveTextContent('AQI 120');
     expect(screen.getByRole('region', { name: 'What to do today' })).toHaveTextContent('Go out later today');
     expect(screen.getByTitle(/Living plant/)).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
