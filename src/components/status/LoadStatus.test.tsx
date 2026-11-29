@@ -14,6 +14,7 @@ describe('LoadStatus', () => {
     const onRetry = vi.fn();
     render(<LoadStatus failure={{ kind: 'down' }} placeName="Pune" onRetry={onRetry} />);
     expect(screen.getByRole('alert')).toHaveTextContent("Live air data isn't available for Pune right now.");
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Verdair air quality');
     expect(screen.getByRole('button', { name: 'Try again' })).toHaveClass('min-h-11');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();

@@ -39,7 +39,7 @@ beforeEach(() => {
 describe('accessibility checks (axe)', () => {
   it('finds no violations on the main screen', async () => {
     const { container } = render(<App />);
-    await screen.findByRole('heading', { level: 1 });
+    await screen.findByRole('heading', { level: 1, name: /: / });
     expect(await violations(container)).toEqual([]);
   });
 
