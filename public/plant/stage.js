@@ -4,6 +4,7 @@ import { failLoad } from './loader.js';
 
 const MAX_PIXEL_RATIO = 2; // sharper than this costs a lot of speed and is hard to see
 const SHADOW_MAP_SIZE = 2048;
+const LOW_POWER_SHADOW_MAP_SIZE = 512;
 const ENVIRONMENT_INTENSITY = 0.55;
 const START_BACKGROUND_COLOR = 0xffffff; // the first weather scene replaces this before anything is shown
 const START_FOG_DENSITY = 0.004;
@@ -18,16 +19,31 @@ const PORTRAIT_FOV_CURVE = 0.44; // how quickly the view widens as the screen ge
 const FLOOR_LIFT = 0.001; // just above the floor to avoid z-fighting
 const FLOOR_SIZE = 14;
 
+/** True when the browser draws in software (no GPU), where anti-aliasing, big shadows and 60 fps would freeze the page. */
+function isSoftwareRenderer() {
+  const gl = document.createElement('canvas').getContext('webgl');
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return /swiftshader|llvmpipe|software/i.test(name);
+}
+
+export const LOW_POWER = isSoftwareRenderer();
+
 function createRenderer() {
   let webglRenderer;
   try {
-    webglRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    webglRenderer = new THREE.WebGLRenderer({
+      antialias: !LOW_POWER,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
   } catch {
     failLoad('WebGL graphics acceleration is unavailable in this browser.');
     throw new Error('WebGL unavailable');
   }
   webglRenderer.setSize(window.innerWidth, window.innerHeight);
-  webglRenderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+  webglRenderer.setPixelRatio(LOW_POWER ? 1 : Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   webglRenderer.shadowMap.enabled = true;
   webglRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
   webglRenderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -88,7 +104,8 @@ function createSunLight() {
   const light = new THREE.DirectionalLight(0xfffaed, 2.3);
   light.position.set(3.5, 6.2, 3.2);
   light.castShadow = true;
-  light.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+  const shadowSize = LOW_POWER ? LOW_POWER_SHADOW_MAP_SIZE : SHADOW_MAP_SIZE;
+  light.shadow.mapSize.set(shadowSize, shadowSize);
   light.shadow.camera.near = 0.5;
   light.shadow.camera.far = 18;
   light.shadow.camera.top = 2.8;
