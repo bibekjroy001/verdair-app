@@ -82,4 +82,11 @@ describe('security headers', () => {
       );
     }
   });
+
+  it('caches fingerprinted build assets for a year', () => {
+    const block = JSON.parse(read('vercel.json')).headers.find(
+      (entry: { source: string }) => entry.source === '/assets/(.*)',
+    );
+    expect(block.headers).toContainEqual({ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' });
+  });
 });
