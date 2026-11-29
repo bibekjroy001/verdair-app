@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { waitForAiTurn, type AiProvider } from '../platform/aiGate.ts';
 import { config } from '../platform/config.ts';
 import { errorMessage } from '../platform/errors.ts';
 import { GeminiReplySchema } from './geminiReply.ts';
 
-export type Provider = 'gemini' | 'claude';
+export type Provider = AiProvider;
 
 const MAX_TOKENS = 700;
 /** Low enough to keep answers factual, but high enough that the wording does not sound robotic. */
@@ -101,9 +102,11 @@ export async function generateJson(
   accept: (data: unknown) => boolean,
   budgetMs = DEFAULT_BUDGET_MS,
 ): Promise<{ data: unknown; provider: Provider } | null> {
+  const deadline = Date.now() + budgetMs;
   const signal = AbortSignal.timeout(budgetMs);
   for (const provider of configuredProviders()) {
     try {
+      await waitForAiTurn(provider, deadline - Date.now());
       const data = parseJson(await CALLERS[provider](system, user, signal));
       if (accept(data)) return { data, provider };
     } catch (error) {

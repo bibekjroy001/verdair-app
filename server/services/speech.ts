@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AiQueueFullError, waitForAiTurn } from '../platform/aiGate.ts';
 import { config } from '../platform/config.ts';
 import { errorMessage } from '../platform/errors.ts';
 import { GeminiReplySchema, type GeminiReply } from './geminiReply.ts';
@@ -19,11 +20,13 @@ const STT_MAX_TOKENS = 300;
 export const speechConfigured = (): boolean => Boolean(config.geminiKey);
 
 async function callGemini(model: string, body: unknown, timeoutMs: number): Promise<GeminiReply> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  await waitForAiTurn('gemini', timeoutMs);
   const response = await fetch(`${MODELS_URL}/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.geminiKey ?? '' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
+    signal,
   });
   if (!response.ok) throw new Error(`Gemini ${model} ${response.status}: ${(await response.text()).slice(0, 160)}`);
   const parsed = GeminiReplySchema.safeParse(await response.json());
@@ -38,6 +41,7 @@ async function firstAnswer(models: string[], body: unknown): Promise<GeminiReply
     try {
       return await callGemini(model, body, STT_TIMEOUT_MS);
     } catch (err) {
+      if (err instanceof AiQueueFullError) throw err; // the other models share the same queue
       lastError = err;
     }
   }
@@ -130,6 +134,7 @@ export async function synthesize(text: string): Promise<string | null> {
       if (audioBase64) return pcmToWav(downsample(Buffer.from(audioBase64, 'base64'))).toString('base64');
     } catch (error) {
       console.warn(`[speech] tts ${model} failed:`, errorMessage(error));
+      if (error instanceof AiQueueFullError) return null;
     }
   }
   return null;

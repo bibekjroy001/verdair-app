@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleRequest } from './app.ts';
 import { runAssistant } from './assistant/assistant.ts';
+import { AiQueueFullError } from './platform/aiGate.ts';
 import { isBlockedBot } from './platform/botGuard.ts';
 import * as limits from './platform/limits.ts';
 import { speechConfigured, synthesize, transcribe } from './services/speech.ts';
@@ -141,6 +142,15 @@ describe('/api/voice', () => {
     expect((await voice()).status).toBe(502);
     vi.mocked(transcribe).mockRejectedValueOnce('odd');
     expect((await voice()).status).toBe(502);
+  });
+
+  it('answers 429 when the AI queue is full', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(transcribe).mockRejectedValueOnce(new AiQueueFullError('gemini'));
+    const reply = await voice();
+    expect(reply.status).toBe(429);
+    expect(JSON.stringify(reply.body)).toMatch(/busy/);
+    expect(runAssistant).not.toHaveBeenCalled();
   });
 
   it.each([

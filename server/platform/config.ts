@@ -4,7 +4,20 @@
  */
 const read = (name: string): string | undefined => process.env[name] || undefined;
 
+const readPositive = (name: string, fallback: number): number => {
+  const value = Number(read(name));
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+};
+
 export const config = {
+  /** How many calls a minute the server sends to each AI provider. Extra calls wait in a queue. */
+  get aiCallsPerMinute() {
+    return readPositive('AI_CALLS_PER_MINUTE', 20);
+  },
+  /** The longest a call may wait in the queue. A call's own time limit can shorten this. */
+  get aiQueueMaxWaitMs() {
+    return readPositive('AI_QUEUE_MAX_WAIT_MS', 5 * 60 * 1000);
+  },
   get geminiKey() {
     return read('GEMINI_API_KEY');
   },

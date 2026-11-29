@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { waitForAiTurn } from '../platform/aiGate.ts';
 import { configuredProviders, generateJson } from './llm.ts';
 
 const accept = (data: unknown) => typeof data === 'object' && data !== null && 'ok' in data;
@@ -106,6 +107,24 @@ describe('generateJson', () => {
       .mockResolvedValueOnce(answer({ content: { text: '{"ok":7}' } }));
     expect(await generateJson('s', 'u', accept)).toBeNull();
     expect(console.warn).toHaveBeenCalledWith('[insight] claude failed:', 'Claude returned malformed data');
+  });
+
+  it('skips a provider whose queue is full and tries the next one', async () => {
+    vi.stubEnv('AI_CALLS_PER_MINUTE', '1');
+    for (let i = 0; i < 5; i++) await waitForAiTurn('gemini', 1000);
+    fetchMock.mockResolvedValueOnce(answer(claude('{"ok":8}')));
+    expect(await generateJson('s', 'u', accept)).toEqual({ data: { ok: 8 }, provider: 'claude' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('anthropic.com');
+    expect(console.warn).toHaveBeenCalledWith('[insight] gemini failed:', 'gemini queue is full');
+  });
+
+  it('returns null without calling anyone when every queue is full', async () => {
+    vi.stubEnv('AI_CALLS_PER_MINUTE', '1');
+    for (const provider of ['gemini', 'claude'] as const)
+      for (let i = 0; i < 5; i++) await waitForAiTurn(provider, 1000);
+    expect(await generateJson('s', 'u', accept)).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('sends a temperature of 0.4 to Gemini', async () => {

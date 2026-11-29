@@ -73,6 +73,48 @@ export async function readCells(keys: string[], since: number): Promise<string[]
 export function resetForTests(): void {
   memory.clear();
   counters.clear();
+  nextFreeAt.clear();
+}
+
+/** How a queue hands out turns: one call every `intervalMs`, after `burst` calls that may go at once. */
+export interface QueueRule {
+  intervalMs: number;
+  burst: number;
+  maxWaitMs: number;
+}
+
+/** When the queue next has a free turn, per key. Used when no database is connected, and as the fallback. */
+const nextFreeAt = new Map<string, number>();
+
+const toleranceOf = ({ intervalMs, burst }: QueueRule): number => intervalMs * (burst - 1);
+
+/** Gives the caller the next turn in the queue. Returns how long to wait, or null if the wait would be over `maxWaitMs`. */
+export function memoryReserveTurn(key: string, rule: QueueRule): number | null {
+  const now = Date.now();
+  const turnTime = Math.max(nextFreeAt.get(key) ?? 0, now);
+  const waitMs = Math.max(0, turnTime - toleranceOf(rule) - now);
+  if (waitMs > rule.maxWaitMs) return null;
+  nextFreeAt.set(key, turnTime + rule.intervalMs);
+  return waitMs;
+}
+
+/** The same turn-taking as memoryReserveTurn, run inside Redis in one step so every server instance shares one queue. */
+const RESERVE_TURN_SCRIPT = `
+local now, interval, tolerance, maxWait = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])
+local turnTime = math.max(tonumber(redis.call('GET', KEYS[1]) or '0'), now)
+local wait = math.max(0, turnTime - tolerance - now)
+if wait > maxWait then return -1 end
+redis.call('SET', KEYS[1], turnTime + interval, 'PX', turnTime + interval - now)
+return wait`;
+
+/** Like memoryReserveTurn, but shared across all server instances. Throws if the store gives no usable answer. */
+export async function reserveTurn(key: string, rule: QueueRule): Promise<number | null> {
+  if (!isPersistent()) return memoryReserveTurn(key, rule);
+  const [reply] = await pipeline([
+    ['EVAL', RESERVE_TURN_SCRIPT, 1, key, Date.now(), rule.intervalMs, toleranceOf(rule), rule.maxWaitMs],
+  ]);
+  if (typeof reply?.result !== 'number') throw new Error(reply?.error ?? 'store returned no queue turn');
+  return reply.result < 0 ? null : reply.result;
 }
 
 /** A counter kept in this server's memory. It is also the fallback when the shared store cannot be reached. */

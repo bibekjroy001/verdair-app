@@ -2,6 +2,7 @@ import type { AskResult } from './assistant/ask.ts';
 import { buildAskFacts } from './assistant/askFacts.ts';
 import { runAssistant } from './assistant/assistant.ts';
 import { nearbySummary, submitReport } from './community/community.ts';
+import { AiQueueFullError } from './platform/aiGate.ts';
 import { isBlockedBot } from './platform/botGuard.ts';
 import { errorMessage } from './platform/errors.ts';
 import { readBody, sendJson, type RouteContext } from './platform/http.ts';
@@ -48,7 +49,9 @@ async function transcribeBody({ res }: RouteContext, body: Record<string, unknow
     return text || null;
   } catch (err) {
     console.warn('[voice] transcribe failed:', errorMessage(err));
-    sendJson(res, 502, { error: 'I could not process your voice. Please try again.' });
+    if (err instanceof AiQueueFullError)
+      sendJson(res, 429, { error: 'The assistant is busy right now. Please try again in a minute.' });
+    else sendJson(res, 502, { error: 'I could not process your voice. Please try again.' });
     return null;
   }
 }

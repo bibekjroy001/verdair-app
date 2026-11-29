@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AiQueueFullError, waitForAiTurn } from '../platform/aiGate.ts';
 import { speechConfigured, synthesize, transcribe } from './speech.ts';
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -134,5 +135,23 @@ describe('synthesize', () => {
     fetchMock.mockResolvedValueOnce(fail(500)).mockRejectedValueOnce('offline').mockResolvedValueOnce(fail(500));
     expect(await synthesize('Hi')).toBeNull();
     expect(console.warn).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('when the Gemini queue is full', () => {
+  beforeEach(async () => {
+    vi.stubEnv('AI_CALLS_PER_MINUTE', '1');
+    for (let i = 0; i < 5; i++) await waitForAiTurn('gemini', 1000);
+  });
+
+  it('transcribe throws at once instead of trying every model', async () => {
+    await expect(transcribe('QUJD', 'audio/webm')).rejects.toBeInstanceOf(AiQueueFullError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('synthesize returns null after one refusal, so the answer arrives without sound', async () => {
+    expect(await synthesize('Hi')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledTimes(1);
   });
 });

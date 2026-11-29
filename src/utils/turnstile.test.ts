@@ -4,7 +4,7 @@ type Options = { callback: (token: string) => void; 'error-callback': () => void
 
 async function load(siteKey: string | null) {
   vi.resetModules();
-  if (siteKey) vi.stubEnv('VITE_TURNSTILE_SITEKEY', siteKey);
+  vi.stubEnv('VITE_TURNSTILE_SITEKEY', siteKey ?? ''); // never read a developer's real key from .env
   return import('./turnstile.ts');
 }
 
