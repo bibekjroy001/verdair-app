@@ -1,0 +1,8 @@
+# Files the Vercel CLI must not upload. Secrets live in the Vercel project settings, never in the upload.
+.env
+.env.*
+!.env.example
+.claude
+coverage
+dist
+node_modules
