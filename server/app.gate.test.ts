@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleRequest } from './app.ts';
 import { passCookie } from './platform/humanPass.ts';
-import { GATE_ACTION } from './platform/turnstile.ts';
+import { GATE_ACTION } from '../shared/input/gate.ts';
 import { fakeRequest, fakeResponse, type Reply } from './testHelpers.ts';
 
 vi.mock('./platform/botGuard.ts', () => ({ isBlockedBot: async () => false }));

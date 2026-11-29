@@ -1,11 +1,10 @@
+import { GATE_ACTION } from '../../shared/input/gate.ts';
 import { errorMessage } from './errors.ts';
 import { ALLOWED_HOST, isDeployed } from './site.ts';
 
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const MAX_TOKEN_LENGTH = 2048;
 const VERIFY_TIMEOUT_MS = 5000;
-/** The widget on the entry gate sends this action, so a token made for any other purpose is refused. */
-export const GATE_ACTION = 'gate';
 
 export const turnstileEnabled = () => Boolean(process.env.TURNSTILE_SECRET);
 

@@ -59,7 +59,7 @@ The plant, its colour and the page background follow the weather at the chosen p
 | **Code quality** | Code is grouped by feature (`server/`, `shared/`, `src/components/<feature>`), with pure rules in `shared/` and one module per job. `npm run lint` fails on any warning, Prettier is enforced, and `docs/ARCHITECTURE.md` and `docs/DEPLOYMENT.md` explain how to extend it. |
 | **Security** | CSP starts from `default-src 'none'` with no inline styles and one inline script (the 3D page's import map), pinned by hash; COOP, COEP, CORP and HSTS (preload) are set. Every API route needs a Turnstile pass cookie (signed, HttpOnly, Secure, SameSite=Strict) and only answers on `verdair.bibek.co.in`; a deployment without the key refuses everything. Voice, ask and report also use Vercel BotID and rate limits. User text goes through an input sanitizer before any AI call. See `SECURITY.md`. |
 | **Efficiency** | Responses are cached by place, the 3D plant loads after the page paints and pauses when hidden, and software rendering gets a low-power mode. Lighthouse on the live site (29 Nov 2026): desktop performance 94 with 90 ms of blocking time; mobile 81 with 730 ms, because the 3D scene builds in one task of about a quarter of a second. |
-| **Testing** | `npm run verify` runs the strict type-check, lint and over 1,200 tests in 91 files (rules, API routes, hooks, components and axe accessibility checks). CI runs the same checks plus coverage and a dependency audit. |
+| **Testing** | `npm run verify` runs the strict type-check, lint and over 1,200 tests in 91 files (rules, API routes, the human gate, hooks, components and axe accessibility checks). Coverage is 100% of lines, 99.7% of statements and 97.5% of branches; CI fails below 99% lines and also runs a dependency audit. |
 | **Accessibility** | Lighthouse accessibility scores 100 on desktop and mobile. Semantic landmarks, skip link, 44 px touch targets, focus management, live regions, High contrast and Simple answers modes. |
 
 ## Run it locally
@@ -94,7 +94,7 @@ src/            React app: components/, hooks/, utils/; each test sits next to i
 public/plant/   The 3D plant page (plain ES modules, Three.js from a CDN; bundled by scripts/bundle-plant.mjs on build)
 scripts/        Build and tooling scripts
 docs/           ARCHITECTURE.md (flows, API, domain rules, security), DEPLOYMENT.md (domain, headers, DNS),
-                TESTING.md, SECURITY_PLAN.md, INSPECTION_FINDINGS.md (review ledger)
+                TESTING.md, SECURITY_PLAN.md
 ```
 
 ## More

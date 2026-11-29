@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GATE_ACTION, tokenIsHuman, turnstileEnabled } from './turnstile.ts';
+import { GATE_ACTION } from '../../shared/input/gate.ts';
+import { tokenIsHuman, turnstileEnabled } from './turnstile.ts';
 
 const reply = (data: object) => vi.fn().mockResolvedValue({ json: async () => data });
 const solved = (extra: object = {}) =>

@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react';
+import { GATE_ACTION } from '../../shared/input/gate.ts';
 import { loadTurnstile, turnstileSiteKey, type TurnstileApi } from '../utils/turnstile.ts';
 
 export type GateState = 'checking' | 'challenge' | 'verifying' | 'passed' | 'failed';
-
-/** Must match GATE_ACTION on the server, which refuses tokens made for anything else. */
-const GATE_ACTION = 'gate';
 
 async function hasPass(): Promise<boolean> {
   try {

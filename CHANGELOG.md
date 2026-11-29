@@ -11,7 +11,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Custom domain `verdair.bibek.co.in`; the old `verdair.vercel.app` address redirects to it. `docs/DEPLOYMENT.md` covers deploys, the address, headers and DNS, and `server/siteAddress.test.ts` keeps every file on the same address.
 - A real `404.html`, `sitemap.xml`, a canonical link, Open Graph and Twitter tags, JSON-LD and a social preview image. The page keeps one `h1` while the readings load or fail.
 - `scripts/bundle-plant.mjs` packs the plant page's modules into one minified file on build.
-- Inspection fixes: the full ledger of what two strict reviewers found is in `docs/INSPECTION_FINDINGS.md`.
+- Inspection fixes from two strict reviews. Their working ledger lives in git history; the fixes are listed in this changelog.
 - `docs/TESTING.md`, a client/server contract test, axe accessibility tests, plant-data guard tests and shuffle-safe test isolation.
 - Credit links to Open-Meteo and OpenStreetMap, a skip link, and 44 px touch targets.
 - `LICENSE` (MIT), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and pull request templates, `CODEOWNERS` and a CI workflow in `.github/workflows/ci.yml`.

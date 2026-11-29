@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
 import { HumanGate } from './HumanGate.tsx';
 import { loadTurnstile, type TurnstileOptions } from '../../utils/turnstile.ts';
 import { jsonResponse } from '../../testing/fixtures.ts';
@@ -85,6 +86,19 @@ describe('HumanGate', () => {
       expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     },
   );
+
+  it('has no axe violations on the challenge and failure screens', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ human: false }));
+    const { container } = renderGate();
+    await screen.findByText('Please confirm you are human to open Verdair.');
+    expect((await axe(container)).violations).toEqual([]);
+    expect(screen.getByRole('heading', { level: 1, name: 'Verdair' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toBeInTheDocument();
+    await vi.waitFor(() => expect(options).toBeDefined());
+    act(() => options?.['error-callback']());
+    await screen.findByRole('button', { name: 'Try again' });
+    expect((await axe(container)).violations).toEqual([]);
+  });
 
   it('fails closed when Cloudflare cannot be reached', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ human: false }));

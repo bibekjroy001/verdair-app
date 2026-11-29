@@ -27,6 +27,9 @@ Scope: the Vercel API (`/api/*`), the Upstash store, and the third-party service
 | 19 | Prompt-injection scan ran on raw text | Zero-width and NUL characters hid phrases | Normalise first, then scan |
 | 20 | Place search sent every keystroke to Nominatim | Breaks the OSM usage policy | Open-Meteo only for search; cached Nominatim reverse lookup |
 | 21 | Local API listened on all interfaces | Reachable from the network | Bind to 127.0.0.1 |
+| 22 | Weather, search and location routes had no human check | Scripts could pull live data and spend the upstream budget | Turnstile gate before the app; every route needs a signed 12-hour pass cookie (`server/platform/humanPass.ts`) |
+| 23 | The API answered on any host, including preview copies | Clones of the site could use our keys and quota | On Vercel only `verdair.bibek.co.in` is answered (`server/platform/site.ts`), and Turnstile tokens must name that hostname |
+| 24 | API replies were cached publicly on the CDN | A cached reply could reach a visitor without a pass | Browser-only `private` caching |
 
 ## Already sound (kept)
 
