@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Nearby } from '../components/NeighbourhoodCard';
-import type { Place } from '../types';
+import type { Nearby, Place } from '../../shared/types.ts';
 
 /** Neighbourhood reports for a place. Data is tied to its place, so nothing carries over to another one. */
 export function useNearby(place: Place | null) {
   const [entry, setEntry] = useState<{ place: Place; data: Nearby | null } | null>(null);
-  const latest = useRef(place);
+  // Lets a slow answer for an old place be ignored.
+  const currentPlace = useRef(place);
 
   const reload = useCallback(() => {
     if (!place) return;
     fetch(`/api/community/nearby?lat=${place.lat}&lon=${place.lon}`)
-      .then((r) => (r.ok ? r.json() : null))
+      .then((response) => (response.ok ? response.json() : null))
       .catch(() => null)
-      .then((data: Nearby | null) => latest.current === place && setEntry({ place, data }));
+      .then((data: Nearby | null) => currentPlace.current === place && setEntry({ place, data }));
   }, [place]);
 
   useEffect(() => {
-    latest.current = place;
+    currentPlace.current = place;
     reload();
   }, [place, reload]);
 

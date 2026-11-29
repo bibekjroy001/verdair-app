@@ -1,71 +1,85 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { handleQuestion, handleReport } from './askRoutes.ts';
-import { nearbySummary } from './community.ts';
-import { DEFAULT_PLACE, resolvePlace, searchPlaces } from './geo.ts';
-import { clientIp, readBody, sendJson, sendPreflight, type RouteContext } from './http.ts';
-import { insightAllowed, tooManyRequests } from './limits.ts';
-import { fetchTelemetry, UpstreamError } from './telemetry.ts';
-import { validCoords } from './validate.ts';
+import { handleAsk, handleReport, handleVoice } from './askRoutes.ts';
+import { nearbySummary } from './community/community.ts';
+import { describeNearby } from './community/nearbyView.ts';
+import { clientIp, readBody, sendJson, sendPreflight, type RouteContext } from './platform/http.ts';
+import { insightAllowed, tooManyRequests } from './platform/limits.ts';
+import { readCoords } from './platform/validate.ts';
+import { DEFAULT_PLACE, resolvePlace, searchPlaces } from './services/geo.ts';
+import { fetchTelemetry, UpstreamError } from './weather/telemetry.ts';
 
-const SEARCH_CACHE_S = 3600;
-const WEATHER_CACHE_S = 60;
+const SEARCH_CACHE_SECONDS = 3600;
+const WEATHER_CACHE_SECONDS = 60;
 const MAX_NAME_CHARS = 80;
 
-type Handler = (ctx: RouteContext) => Promise<void>;
+type Handler = (context: RouteContext) => Promise<void>;
 
-const tooMany = (res: ServerResponse, what: string) => sendJson(res, 429, { error: `Too many ${what}. Please try again in a minute.` });
+const tooMany = (res: ServerResponse, what: string) =>
+  sendJson(res, 429, { error: `Too many ${what}. Please try again in a minute.` });
 
 async function handleSearch({ res, query, ip }: RouteContext) {
   if (await tooManyRequests('search', ip)) return tooMany(res, 'searches');
-  return sendJson(res, 200, { results: await searchPlaces(query.get('q') ?? '') }, SEARCH_CACHE_S);
+  return sendJson(
+    res,
+    200,
+    { results: await searchPlaces(query.get('q') ?? '') },
+    { cacheSeconds: SEARCH_CACHE_SECONDS },
+  );
 }
 
 async function handleResolve({ req, res, ip }: RouteContext) {
   if (await tooManyRequests('search', ip)) return tooMany(res, 'requests');
   const body = await readBody(req, res);
   if (!body) return;
+  // A GPS fix that is sent but unusable is the caller's mistake. We do not fall back to guessing from the IP address.
+  if (body.mode === 'gps' && !readCoords(body.latitude, body.longitude))
+    return sendJson(res, 400, { error: 'Invalid coordinates.' });
   return sendJson(res, 200, { location: await resolvePlace(body, ip) });
 }
 
 async function handleWeather({ res, query, ip }: RouteContext) {
   if (await tooManyRequests('weather', ip)) return tooMany(res, 'requests');
-  const lat = Number(query.get('lat') ?? DEFAULT_PLACE.lat);
-  const lon = Number(query.get('lon') ?? DEFAULT_PLACE.lon);
-  if (!validCoords(lat, lon)) return sendJson(res, 400, { error: 'Invalid coordinates.' });
+  // No coordinates at all means the default place. A half-given or blank pair is an error, not (0, 0).
+  const point = query.has('lat') || query.has('lon') ? readCoords(query.get('lat'), query.get('lon')) : DEFAULT_PLACE;
+  if (!point) return sendJson(res, 400, { error: 'Invalid coordinates.' });
+  const { lat, lon } = point;
   const name = (query.get('name') || 'Active Airshed').slice(0, MAX_NAME_CHARS);
   const telemetry = await fetchTelemetry(lat, lon, await insightAllowed(ip));
-  return sendJson(res, 200, { location: { name, lat, lon }, ...telemetry }, WEATHER_CACHE_S);
+  return sendJson(res, 200, { location: { name, lat, lon }, ...telemetry }, { cacheSeconds: WEATHER_CACHE_SECONDS });
 }
 
 async function handleNearby({ res, query, ip }: RouteContext) {
   if (await tooManyRequests('nearby', ip)) return tooMany(res, 'requests');
-  const lat = Number(query.get('lat'));
-  const lon = Number(query.get('lon'));
-  if (!validCoords(lat, lon)) return sendJson(res, 400, { error: 'Pick a city first.' });
-  return sendJson(res, 200, await nearbySummary(lat, lon));
+  const point = readCoords(query.get('lat'), query.get('lon'));
+  if (!point) return sendJson(res, 400, { error: 'Pick a city first.' });
+  const summary = await nearbySummary(point.lat, point.lon);
+  return sendJson(res, 200, { ...summary, ...describeNearby(summary) });
 }
 
 interface Route {
-  post: boolean;
+  isPost: boolean;
   run: Handler;
 }
 
-const ROUTES = new Map<string, Route>(Object.entries({
-  '/api/location/search': { post: false, run: handleSearch },
-  '/api/location/resolve': { post: true, run: handleResolve },
-  '/api/weather/live': { post: false, run: handleWeather },
-  '/api/community/nearby': { post: false, run: handleNearby },
-  '/api/ask': { post: true, run: (ctx) => handleQuestion(ctx, false) },
-  '/api/voice': { post: true, run: (ctx) => handleQuestion(ctx, true) },
-  '/api/community/report': { post: true, run: handleReport },
-}));
+const ROUTES = new Map<string, Route>(
+  Object.entries({
+    '/api/location/search': { isPost: false, run: handleSearch },
+    '/api/location/resolve': { isPost: true, run: handleResolve },
+    '/api/weather/live': { isPost: false, run: handleWeather },
+    '/api/community/nearby': { isPost: false, run: handleNearby },
+    '/api/ask': { isPost: true, run: handleAsk },
+    '/api/voice': { isPost: true, run: handleVoice },
+    '/api/community/report': { isPost: true, run: handleReport },
+  }),
+);
 
 const METHODS = new Set(['GET', 'HEAD', 'POST']);
 
-function reportFailure(res: ServerResponse, err: unknown) {
-  if (err instanceof UpstreamError) console.warn('[upstream]', err.message);
+function reportFailure(res: ServerResponse, error: unknown) {
+  if (error instanceof UpstreamError) console.warn('[upstream]', error.message);
   if (res.headersSent) return res.end();
-  if (err instanceof UpstreamError) return sendJson(res, 502, { error: 'Live air data is temporarily unavailable. Please try again.' });
+  if (error instanceof UpstreamError)
+    return sendJson(res, 502, { error: 'Live air data is temporarily unavailable. Please try again.' });
   return sendJson(res, 500, { error: 'Internal Server Error' });
 }
 
@@ -76,10 +90,10 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
 
     const url = new URL(req.url || '/', 'http://localhost');
     const route = ROUTES.get(url.pathname);
-    if (!route || route.post !== (req.method === 'POST')) return sendJson(res, 404, { error: 'Not Found' });
+    if (!route || route.isPost !== (req.method === 'POST')) return sendJson(res, 404, { error: 'Not Found' });
 
     await route.run({ req, res, query: url.searchParams, ip: clientIp(req) });
-  } catch (err) {
-    reportFailure(res, err);
+  } catch (error) {
+    reportFailure(res, error);
   }
 }

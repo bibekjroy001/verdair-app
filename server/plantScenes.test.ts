@@ -1,18 +1,27 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { REGIME } from '../src/utils/plantRegime.ts';
+import { REGIME } from '../shared/plant/plantRegime.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const files = (dir: string) => readdirSync(new URL(`../${dir}`, import.meta.url)).filter((f) => f.endsWith('.js'));
+const files = (dir: string) =>
+  readdirSync(new URL(`../${dir}`, import.meta.url)).filter((file) => file.endsWith('.js'));
 
 const orderedIds = (): string[] =>
-  [...read('public/plant/regimes/index.js').matchAll(/^  (\w+),$/gm)].map(([, name]) => read(`public/plant/regimes/${name}.js`).match(/id: '([^']+)'/)?.[1] ?? '');
+  [...read('public/plant/regimes/index.js').matchAll(/^  (\w+),$/gm)].map(
+    ([, name]) => read(`public/plant/regimes/${name}.js`).match(/id: '([^']+)'/)?.[1] ?? '',
+  );
 
 describe('plant scenes', () => {
   it('keeps the scene order the app relies on', () => {
     const wanted: [number, string][] = [
-      [REGIME.SMOG, 'morning-smog'], [REGIME.CLEAR, 'clear-breeze'], [REGIME.FOG, 'heavy-fog'], [REGIME.HAZE, 'smoky-haze'],
-      [REGIME.DUST, 'dust-storm'], [REGIME.RAIN, 'fresh-rain'], [REGIME.FROST, 'freezing-frost'], [REGIME.HEAT, 'summer-heat'],
+      [REGIME.SMOG, 'morning-smog'],
+      [REGIME.CLEAR, 'clear-breeze'],
+      [REGIME.FOG, 'heavy-fog'],
+      [REGIME.HAZE, 'smoky-haze'],
+      [REGIME.DUST, 'dust-storm'],
+      [REGIME.RAIN, 'fresh-rain'],
+      [REGIME.FROST, 'freezing-frost'],
+      [REGIME.HEAT, 'summer-heat'],
     ];
     const ids = orderedIds();
     expect(ids).toHaveLength(wanted.length);

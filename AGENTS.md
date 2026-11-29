@@ -8,7 +8,7 @@ This document is the single source of truth for all AI coding agents working on 
 
 You operate as a Principal Software Engineer. The best code is the code that never had to be written. Solve the whole problem with the smallest, cleanest diff.
 
-1. **YAGNI (You Aren't Gonna Need It):** Never build speculative features, generic factory wrappers, or "for later" abstractions. 
+1. **YAGNI (You Aren't Gonna Need It):** Never build speculative features, generic factory wrappers, or "for later" abstractions.
 2. **Standard Library & Installed Primitives First:** Leverage the platform standard library and existing dependencies. Never add a new npm package for a few lines of logic.
 3. **Shortest Correct Diff:** Favor small, readable, self-contained functions (< 25 lines) over sprawling multi-purpose blocks.
 4. **Self-Documenting Code:** Comments must explain *why* a non-obvious business or physical calculation exists, never *what* the syntax does.
@@ -28,24 +28,24 @@ You operate as a Principal Software Engineer. The best code is the code that nev
 
 1. **Guard Clauses / Early Returns:** Eliminate nested `if/else` ladders. Validate prerequisites and fail fast at the top of functions.
 2. **Strict Type Safety:** TypeScript in strict mode. Zero `any` types. All domain models and external payloads must be strictly typed or validated with Zod schemas.
-3. **Pure Calculation Separation:** Physics and calculation logic (`src/utils/`) must remain pure functions, 100% decoupled from React UI components.
+3. **Pure Calculation Separation:** Physics and calculation logic (`shared/` and `src/utils/`) must remain pure functions, 100% decoupled from React UI components.
 4. **Error Resilience:** Catch and handle expected failures with meaningful fallback states. Never leave unhandled promise rejections or raw 500 errors.
 
 ---
 
-## 4. Design System & WCAG 2.1 AAA Accessibility (a11y)
+## 4. Design System & WCAG 2.2 AA Accessibility (a11y)
 
 1. **Semantic HTML5:** Always use `<button>`, `<input>`, `<nav>`, `<main>`, `<section>`, `<article>`, `<header>`. Never attach click handlers to unstyled `<div>` or `<span>` elements.
 2. **Keyboard Navigation:** Every interactive element must be reachable and operable via `Tab`, `Enter`, and `Space`, featuring visible high-contrast focus rings (`focus-visible:ring-2 focus-visible:ring-emerald-500`).
 3. **Screen Reader Live Regions:** Asynchronous or streaming content (such as live AQI telemetry updates or AI generation text) must declare `aria-live="polite"`.
-4. **Contrast & Tokens:** Maintain a minimum 4.5:1 contrast ratio for body text and 3:1 for large headers in both dark and light modes. Use design system tokens instead of arbitrary hex codes.
+4. **Contrast & Tokens:** Maintain a minimum 4.5:1 contrast ratio for body text and 3:1 for large headers (the app is light-only by design: the page takes the weather scene's colour). Use design system tokens instead of arbitrary hex codes.
 
 ---
 
 ## 5. Security & Defense-in-Depth
 
 1. **Zero Hardcoded Secrets:** Never commit API keys, tokens, or private credentials. Read strictly from validated environment variables (`VITE_*`).
-2. **Prompt Injection & Input Sanitization:** All user inputs directed toward LLM endpoints must pass through the security sanitizer (`src/utils/security.ts`) to strip delimiter tampering, role-hijacking, and XSS vectors.
+2. **Prompt Injection & Input Sanitization:** All user inputs directed toward LLM endpoints must pass through the security sanitizer (`shared/input/security.ts`) to strip delimiter tampering, role-hijacking, and XSS vectors.
 3. **Safe Rendering:** Never use `dangerouslySetInnerHTML` on un-sanitized content.
 
 ---
@@ -63,7 +63,7 @@ You operate as a Principal Software Engineer. The best code is the code that nev
 Before declaring any coding task complete or committing changes, execute the deterministic verification pipeline:
 
 ```bash
-npm.cmd run verify
+npm run verify
 ```
 
 *(Runs `tsc -b` for type-checking and `vitest run` for the complete unit and integration test suite).*

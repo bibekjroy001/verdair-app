@@ -1,25 +1,34 @@
+// Builds the eleven stems (stalk, leaf and water droplets) and places the droplets on wet leaves.
 import * as THREE from 'three';
 import { createLeafCanvasTexture, createLeafNormalMap } from './leafTextures.js';
-import { createAtmosphericLeafMaterial, createDynamicLeafGeometry, evaluateLeafPoint } from './leaf.js';
+import { createAtmosphericLeafMaterial, createDynamicLeafGeometry, evaluateLeafPoint, getLeafShape } from './leaf.js';
 import { createTaperedStalkGeometry, stemMat, updateStalkMesh } from './stalk.js';
 
-
+/**
+ * One row per stem, in world units unless noted:
+ *  azimuth   - angle around the pot's vertical axis, radians
+ *  reach     - horizontal distance from the pot centre to the leaf tip
+ *  height    - stalk height above the soil
+ *  leafScale - multiplier on LEAF_LENGTH and LEAF_WIDTH
+ *  droop     - how far the leaf tip sags below the stalk height
+ *  young     - optional, uses the lighter new-growth leaf material
+ */
 const STEM_CONFIGS = [
-  { azimuth: 0.1,  reach: 0.72, height: 1.15, leafScale: 1.05, droop: 0.45 },
-  { azimuth: 0.7,  reach: 0.85, height: 1.30, leafScale: 1.15, droop: 0.55 },
-  { azimuth: 1.3,  reach: 0.65, height: 1.45, leafScale: 0.95, droop: 0.35 },
-  { azimuth: 1.9,  reach: 0.90, height: 1.25, leafScale: 1.20, droop: 0.60 },
-  { azimuth: 2.5,  reach: 0.70, height: 1.50, leafScale: 1.00, droop: 0.40 },
-  { azimuth: 3.1,  reach: 0.82, height: 1.35, leafScale: 1.10, droop: 0.50 },
-  { azimuth: 3.7,  reach: 0.95, height: 1.20, leafScale: 1.22, droop: 0.65 },
-  { azimuth: 4.3,  reach: 0.60, height: 1.55, leafScale: 0.90, droop: 0.30 },
-  { azimuth: 4.9,  reach: 0.88, height: 1.38, leafScale: 1.15, droop: 0.52 },
-  { azimuth: 5.5,  reach: 0.75, height: 1.42, leafScale: 1.05, droop: 0.42 },
-  { azimuth: 6.0,  reach: 0.55, height: 1.62, leafScale: 0.85, droop: 0.25, young: true },
+  { azimuth: 0.1, reach: 0.72, height: 1.15, leafScale: 1.05, droop: 0.45 },
+  { azimuth: 0.7, reach: 0.85, height: 1.3, leafScale: 1.15, droop: 0.55 },
+  { azimuth: 1.3, reach: 0.65, height: 1.45, leafScale: 0.95, droop: 0.35 },
+  { azimuth: 1.9, reach: 0.9, height: 1.25, leafScale: 1.2, droop: 0.6 },
+  { azimuth: 2.5, reach: 0.7, height: 1.5, leafScale: 1.0, droop: 0.4 },
+  { azimuth: 3.1, reach: 0.82, height: 1.35, leafScale: 1.1, droop: 0.5 },
+  { azimuth: 3.7, reach: 0.95, height: 1.2, leafScale: 1.22, droop: 0.65 },
+  { azimuth: 4.3, reach: 0.6, height: 1.55, leafScale: 0.9, droop: 0.3 },
+  { azimuth: 4.9, reach: 0.88, height: 1.38, leafScale: 1.15, droop: 0.52 },
+  { azimuth: 5.5, reach: 0.75, height: 1.42, leafScale: 1.05, droop: 0.42 },
+  { azimuth: 6.0, reach: 0.55, height: 1.62, leafScale: 0.85, droop: 0.25, young: true },
 ];
 
-// [u, v, scale] positions of water beads on each leaf surface
-const DROPLET_UVS = [
+// [across, along, scale] positions of water beads on each leaf surface (see evaluateLeafPoint)
+const DROPLET_POSITIONS = [
   [0.24, 0.36, 0.95],
   [-0.28, 0.54, 1.15],
   [0.16, 0.72, 0.85],
@@ -29,10 +38,24 @@ const DROPLET_UVS = [
 const LEAF_LENGTH = 0.76;
 const LEAF_WIDTH = 0.43;
 
+// Each stem gets slightly different timing and size from its index, so the stems never move in unison.
+const GOLDEN_RATIO = 1.618; // fractional parts of index * GOLDEN_RATIO spread evenly, so no two stems twist alike
+const BASE_OFFSET = { min: 0.08, step: 0.037, spread: 0.06 }; // distance of the stalk base from the pot centre
+const TWIST_SPREAD = 0.34; // radians; total range of the leaf twist
+const PITCH_BIAS = 0.16; // radians the leaf is tilted forward at rest
+const PHASE_STEP = 0.65; // seconds of sway delay between neighbouring stems
+const SWAY_STRENGTH = { min: 0.8, step: 0.31, spread: 0.45 }; // multiplier on the wind sway of a stem
+
+const DROPLET_RADIUS = 0.011;
+const DROPLETS_VISIBLE_WETNESS = 0.04;
+const DROPLET_SIZE_PER_WETNESS = 1.15;
+const DROPLET_LIFT = 0.0042; // keeps a bead just above the leaf surface
+const DROPLET_NORMAL_STEP = 0.02; // surface step used to estimate which way the leaf faces
+
 function createDropletAssets() {
-  const geo = new THREE.SphereGeometry(0.011, 10, 8);
-  geo.scale(1.0, 1.25, 0.55);
-  const mat = new THREE.MeshPhysicalMaterial({
+  const geometry = new THREE.SphereGeometry(DROPLET_RADIUS, 10, 8);
+  geometry.scale(1.0, 1.25, 0.55); // flattened, so it sits on the leaf like a bead
+  const material = new THREE.MeshPhysicalMaterial({
     color: 0xe6f7ff,
     roughness: 0.04,
     metalness: 0.0,
@@ -41,42 +64,46 @@ function createDropletAssets() {
     opacity: 0.8,
     clearcoat: 1.0,
   });
-  return { geo, mat };
+  return { geometry, material };
 }
 
 // Water beads are children of the leaf mesh so they stay locked onto moving leaves
 function createLeafDroplets(leafMesh, dropletAssets) {
-  return DROPLET_UVS.map(([u, v, baseScale]) => {
-    const drop = new THREE.Mesh(dropletAssets.geo, dropletAssets.mat);
+  return DROPLET_POSITIONS.map(([across, along, baseScale]) => {
+    const drop = new THREE.Mesh(dropletAssets.geometry, dropletAssets.material);
     drop.visible = false;
-    drop.userData = { u, v, baseScale };
+    drop.userData = { across, along, baseScale };
     leafMesh.add(drop);
     return drop;
   });
 }
 
-function createStemMotionState(cfg, idx) {
-  const cosA = Math.cos(cfg.azimuth);
-  const sinA = Math.sin(cfg.azimuth);
+/**
+ * Everything the wind and spring code needs to move one stem. The springs carry taps and raindrops:
+ * position is how far the part is pushed, velocity is how fast it moves back.
+ */
+function createStemMotionState(config, index) {
+  const cosAzimuth = Math.cos(config.azimuth);
+  const sinAzimuth = Math.sin(config.azimuth);
   return {
-    cfg,
-    idx,
-    cosA,
-    sinA,
-    baseOffset: 0.08 + ((idx * 0.037) % 0.06),
-    baseAnchorQuat: new THREE.Quaternion(),
-    radialAxis: new THREE.Vector3(-sinA, 0, cosA),
-    twistOffset: ((idx * 1.618) % 1 - 0.5) * 0.34,
-    pitchBias: 0.16,
-    phase: idx * 0.65,
-    ampScale: 0.8 + ((idx * 0.31) % 0.45),
+    config,
+    index,
+    cosAzimuth,
+    sinAzimuth,
+    baseOffset: BASE_OFFSET.min + ((index * BASE_OFFSET.step) % BASE_OFFSET.spread),
+    baseAnchorQuaternion: new THREE.Quaternion(),
+    radialAxis: new THREE.Vector3(-sinAzimuth, 0, cosAzimuth),
+    twistOffset: (((index * GOLDEN_RATIO) % 1) - 0.5) * TWIST_SPREAD,
+    pitchBias: PITCH_BIAS,
+    phase: index * PHASE_STEP,
+    ampScale: SWAY_STRENGTH.min + ((index * SWAY_STRENGTH.step) % SWAY_STRENGTH.spread),
     rainImpulse: 0,
-    stemSpringPos: 0,
-    stemSpringVel: 0,
-    leafSpringPos: 0,
-    leafSpringVel: 0,
-    twistSpringPos: 0,
-    twistSpringVel: 0,
+    stemSpringPosition: 0,
+    stemSpringVelocity: 0,
+    leafSpringPosition: 0,
+    leafSpringVelocity: 0,
+    twistSpringPosition: 0,
+    twistSpringVelocity: 0,
     queuedImpulses: [],
   };
 }
@@ -88,27 +115,40 @@ function createCastingMesh(geometry, material) {
   return mesh;
 }
 
-function buildStem(cfg, idx, leafMat, dropletAssets) {
+function createLeaf(config, index, leafMaterial) {
+  const leafGeo = createDynamicLeafGeometry(LEAF_LENGTH * config.leafScale, LEAF_WIDTH * config.leafScale);
+  const leafMesh = createCastingMesh(leafGeo, leafMaterial);
+  leafMesh.userData = { stemIndex: index };
+  const leafAnchor = new THREE.Group();
+  leafAnchor.add(leafMesh);
+  return { leafGeo, leafMesh, leafAnchor };
+}
+
+// The stalk bends along four control points; updateStalkMesh moves them every time the droop changes.
+function createStalkCurve() {
+  return new THREE.CatmullRomCurve3([
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+  ]);
+}
+
+function buildStem(config, index, leafMaterial, dropletAssets) {
   const stemGroup = new THREE.Group();
-  const stalkGeo = createTaperedStalkGeometry(28, 10);
+  const stalkGeo = createTaperedStalkGeometry();
   stemGroup.add(createCastingMesh(stalkGeo, stemMat));
 
-  const leafAnchor = new THREE.Group();
-  const leafGeo = createDynamicLeafGeometry(LEAF_LENGTH * cfg.leafScale, LEAF_WIDTH * cfg.leafScale);
-  const leafMesh = createCastingMesh(leafGeo, leafMat);
-  leafMesh.userData = { stemIdx: idx };
-  leafAnchor.add(leafMesh);
-  stemGroup.add(leafAnchor);
+  const leaf = createLeaf(config, index, leafMaterial);
+  stemGroup.add(leaf.leafAnchor);
 
   const stemData = {
-    ...createStemMotionState(cfg, idx),
-    curve: new THREE.CatmullRomCurve3([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]),
+    ...createStemMotionState(config, index),
+    ...leaf,
+    curve: createStalkCurve(),
     stalkGeo,
-    leafGeo,
-    leafAnchor,
-    leafMesh,
     stemGroup,
-    droplets: createLeafDroplets(leafMesh, dropletAssets),
+    droplets: createLeafDroplets(leaf.leafMesh, dropletAssets),
   };
   updateStalkMesh(stemData, 0);
   stemGroup.userData = stemData;
@@ -117,49 +157,54 @@ function buildStem(cfg, idx, leafMat, dropletAssets) {
 
 export function buildBotanicalPlant(soilY) {
   const root = new THREE.Group();
-  const normalTex = createLeafNormalMap();
-  const matureLeafMat = createAtmosphericLeafMaterial(createLeafCanvasTexture(false), normalTex, 'mature');
-  const youngLeafMat = createAtmosphericLeafMaterial(createLeafCanvasTexture(true), normalTex, 'young');
+  const normalTexture = createLeafNormalMap();
+  const matureLeafMat = createAtmosphericLeafMaterial(createLeafCanvasTexture(false), normalTexture, 'mature');
+  const youngLeafMat = createAtmosphericLeafMaterial(createLeafCanvasTexture(true), normalTexture, 'young');
   const dropletAssets = createDropletAssets();
 
-  const stems = STEM_CONFIGS.map((cfg, idx) =>
-    buildStem(cfg, idx, cfg.young ? youngLeafMat : matureLeafMat, dropletAssets));
+  const stems = STEM_CONFIGS.map((config, index) =>
+    buildStem(config, index, config.young ? youngLeafMat : matureLeafMat, dropletAssets),
+  );
   stems.forEach((stem) => root.add(stem.stemGroup));
 
   root.position.y = soilY;
   const leafMeshes = stems.map((stem) => stem.leafMesh);
-  return { root, stems, leafMeshes, matureLeafMat, youngLeafMat, dropletMat: dropletAssets.mat };
+  return { root, stems, leafMeshes, matureLeafMat, youngLeafMat };
 }
 
-const _dropPt = new THREE.Vector3();
-const _dropU = new THREE.Vector3();
-const _dropV = new THREE.Vector3();
-const _dropTanU = new THREE.Vector3();
-const _dropTanV = new THREE.Vector3();
-const _dropNorm = new THREE.Vector3();
-const _zAxis = new THREE.Vector3(0, 0, 1);
+const dropPoint = new THREE.Vector3();
+const dropPointAcross = new THREE.Vector3();
+const dropPointAlong = new THREE.Vector3();
+const dropTangentAcross = new THREE.Vector3();
+const dropTangentAlong = new THREE.Vector3();
+const dropNormal = new THREE.Vector3();
+const FORWARD_AXIS = new THREE.Vector3(0, 0, 1);
+
+// Finds which way the leaf faces at the droplet's spot by taking two small steps along the surface.
+function placeDroplet(drop, leafShape, sizeFactor) {
+  const { across, along, baseScale } = drop.userData;
+  evaluateLeafPoint(across, along, leafShape, dropPoint);
+  evaluateLeafPoint(across + DROPLET_NORMAL_STEP, along, leafShape, dropPointAcross);
+  evaluateLeafPoint(across, along + DROPLET_NORMAL_STEP, leafShape, dropPointAlong);
+  dropTangentAcross.subVectors(dropPointAcross, dropPoint);
+  dropTangentAlong.subVectors(dropPointAlong, dropPoint);
+  dropNormal.crossVectors(dropTangentAcross, dropTangentAlong).normalize();
+  if (dropNormal.z < 0) dropNormal.negate();
+
+  const size = baseScale * sizeFactor;
+  drop.position.copy(dropPoint).addScaledVector(dropNormal, DROPLET_LIFT * size);
+  drop.quaternion.setFromUnitVectors(FORWARD_AXIS, dropNormal);
+  drop.scale.set(size, size, size);
+}
 
 export function updateLeafDroplets(stems, droop, curl, wetAmount) {
-  const show = wetAmount > 0.04;
-  const sFactor = Math.min(1.0, wetAmount * 1.15);
-  for (const st of stems) {
-    const { length, width } = st.leafGeo.userData;
-    for (const d of st.droplets) {
-      d.visible = show;
-      if (!show) continue;
-      const { u, v, baseScale } = d.userData;
-      evaluateLeafPoint(u, v, length, width, droop, curl, _dropPt);
-      evaluateLeafPoint(u + 0.02, v, length, width, droop, curl, _dropU);
-      evaluateLeafPoint(u, v + 0.02, length, width, droop, curl, _dropV);
-      _dropTanU.subVectors(_dropU, _dropPt);
-      _dropTanV.subVectors(_dropV, _dropPt);
-      _dropNorm.crossVectors(_dropTanU, _dropTanV).normalize();
-      if (_dropNorm.z < 0) _dropNorm.negate();
-
-      const s = baseScale * sFactor;
-      d.position.copy(_dropPt).addScaledVector(_dropNorm, 0.0042 * s);
-      d.quaternion.setFromUnitVectors(_zAxis, _dropNorm);
-      d.scale.set(s, s, s);
+  const show = wetAmount > DROPLETS_VISIBLE_WETNESS;
+  const sizeFactor = Math.min(1.0, wetAmount * DROPLET_SIZE_PER_WETNESS);
+  for (const stem of stems) {
+    const leafShape = getLeafShape(stem.leafGeo, droop, curl);
+    for (const drop of stem.droplets) {
+      drop.visible = show;
+      if (show) placeDroplet(drop, leafShape, sizeFactor);
     }
   }
 }

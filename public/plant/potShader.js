@@ -1,9 +1,15 @@
+// Adds weather to the pot and soil colours: wet, dusty and frosty looks, drawn by the graphics card.
+import { noiseGlsl } from './noiseGlsl.js';
+
+// Uniforms are numbers the page sends to the shader every frame. blend.js moves them towards the active scene.
 export const potUniforms = {
   uPotWet: { value: 0.0 },
   uPotDust: { value: 0.0 },
   uPotFrost: { value: 0.0 },
 };
 
+// The pieces below are pasted into three.js's built-in material shader at the "#include" lines they start with.
+// The vertex part passes the position and direction of each surface point on to the colour part.
 const VERTEX_COMMON = `#include <common>
         varying vec3 vObjPos;
         varying vec3 vObjNormal;`;
@@ -18,21 +24,9 @@ const FRAGMENT_COMMON = `#include <common>
         uniform float uPotFrost;
         varying vec3 vObjPos;
         varying vec3 vObjNormal;
+${noiseGlsl('pot')}`;
 
-        float potHash(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-        }
-        float potNoise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(potHash(i), potHash(i + vec2(1.0, 0.0)), f.x),
-            mix(potHash(i + vec2(0.0, 1.0)), potHash(i + vec2(1.0, 1.0)), f.x),
-            f.y
-          );
-        }`;
-
+// Colour of the soil: darker when wet, sandy under dust, and pale speckles away from the plant when frosted.
 const SOIL_MAP = `#include <map_fragment>
           #ifdef USE_MAP
             float sNoise = potNoise(vObjPos.xy * 18.0);
@@ -45,6 +39,7 @@ const SOIL_MAP = `#include <map_fragment>
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.92, 0.98), clamp(soilFrost * 0.62, 0.0, 0.65));
           #endif`;
 
+// Colour of the pot: darker when wet, sandy on the faces that point up, and icy near the rim.
 const POT_MAP = `#include <map_fragment>
           #ifdef USE_MAP
             float pNoise = potNoise(vObjPos.xz * 14.0 + vec2(vObjPos.y * 9.0, 0.0));
@@ -57,6 +52,7 @@ const POT_MAP = `#include <map_fragment>
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.93, 0.99), clamp(rimIce * 0.58, 0.0, 0.60));
           #endif`;
 
+// Roughness is how matt a surface looks. Wet surfaces turn shiny and dusty ones turn matt.
 const roughnessChunk = (wetRoughness, dustRoughness) => `#include <roughnessmap_fragment>
           roughnessFactor = mix(roughnessFactor, ${wetRoughness}, clamp(uPotWet, 0.0, 1.0));
           roughnessFactor = mix(roughnessFactor, ${dustRoughness}, clamp(uPotDust, 0.0, 1.0));`;
@@ -64,9 +60,11 @@ const roughnessChunk = (wetRoughness, dustRoughness) => `#include <roughnessmap_
 const SOIL_ROUGHNESS = roughnessChunk('0.36', '0.98');
 const POT_ROUGHNESS = roughnessChunk('0.24', '0.96');
 
-export function applyPotSoilShader(mat, isSoil, key) {
-  mat.customProgramCacheKey = () => key;
-  mat.onBeforeCompile = (shader) => {
+// Tells three.js to add the weather code above to a pot or soil material.
+// The cache key lets the pot and the soil keep separate compiled shaders.
+export function applyPotSoilShader(material, isSoil, cacheKey) {
+  material.customProgramCacheKey = () => cacheKey;
+  material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, potUniforms);
 
     shader.vertexShader = shader.vertexShader

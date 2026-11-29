@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { sendJson } from './http.ts';
+import { sendJson } from './platform/http.ts';
 import { fakeResponse } from './testHelpers.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -14,7 +14,7 @@ describe('hardening', () => {
 
   it('uses the caller-supplied wait for hourly limits', async () => {
     const { res, reply } = fakeResponse();
-    sendJson(res, 429, {}, 0, 3600);
+    sendJson(res, 429, {}, { retryAfterSeconds: 3600 });
     expect((await reply).headers['retry-after']).toBe('3600');
   });
 
@@ -28,8 +28,10 @@ describe('hardening', () => {
 
   it('forces HTTPS and isolates resources', () => {
     const config = JSON.parse(read('vercel.json')).headers[0].headers as { key: string; value: string }[];
-    expect(config.find((h) => h.key === 'Content-Security-Policy')?.value).toContain('upgrade-insecure-requests');
-    expect(config.find((h) => h.key === 'Cross-Origin-Resource-Policy')?.value).toBe('same-origin');
+    expect(config.find((header) => header.key === 'Content-Security-Policy')?.value).toContain(
+      'upgrade-insecure-requests',
+    );
+    expect(config.find((header) => header.key === 'Cross-Origin-Resource-Policy')?.value).toBe('same-origin');
   });
 
   it('publishes a security contact and an unexpired date', () => {

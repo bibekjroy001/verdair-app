@@ -1,13 +1,17 @@
-@import "tailwindcss";
-
-@custom-variant dark (&:where(.dark, .dark *));
+@import 'tailwindcss';
 
 @layer base {
+  /* Light only: the page background follows a light weather colour from the plant, so a dark scheme would break contrast. */
+  :root {
+    color-scheme: light;
+  }
+
   html,
   body {
     background-color: #fbfbfd;
     color: #0f172a;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   }
 }
 

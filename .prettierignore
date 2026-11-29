@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+GitHub
+package-lock.json
+public/weather-plant-lab.html
+docs/screenshots
