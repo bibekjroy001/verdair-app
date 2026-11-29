@@ -61,7 +61,7 @@ Measured: 525 tests, all green 3 of 3 times, but 1 test fails under `--sequence.
 - [ ] L13. 17 files start with a BOM and 50 working-tree files have CRLF although `.editorconfig` asks for LF.
 - [ ] L14. Stale or wrong documentation (see below).
 - [ ] L15. Slow suite (55 to 74 s); `isolate` tuning would save about 29 s.
-- [ ] L16. Rate limiting and the in-memory report map are never pruned in fallback mode; CSP keeps `style-src 'unsafe-inline'`; unknown `/api/*` paths on Vercel return the app page instead of 404.
+- [ ] L16. Rate limiting and the in-memory report map are never pruned in fallback mode (the CSP and 404 parts are fixed; see the changelog).
 
 ### Stale or wrong documentation
 

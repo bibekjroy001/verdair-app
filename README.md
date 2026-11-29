@@ -50,7 +50,7 @@ With no AI keys the app still runs on rule-based advice. Voice needs `GEMINI_API
 npm run verify    # tsc -b (strict), oxlint, then vitest
 npm run test:watch # re-run tests as you save
 npm run coverage  # vitest with a coverage gate
-npm run build     # type-check and production build
+npm run build     # type-check, production build, then bundle the plant page
 ```
 
 ## Project layout
@@ -60,14 +60,16 @@ api/            Vercel entry points (two lines each)
 server/         Router, upstream clients, limits, AI prompts (one module per job)
 shared/         Types and pure rules used by both the server and the app
 src/            React app: components/, hooks/, utils/; each test sits next to its code
-public/plant/   The 3D plant page (plain ES modules, Three.js from a CDN)
-docs/           ARCHITECTURE.md (flows, API, domain rules, security), TESTING.md, SECURITY_PLAN.md,
-                INSPECTION_FINDINGS.md (review ledger), RESTORE_CAPTCHA.md
+public/plant/   The 3D plant page (plain ES modules, Three.js from a CDN; bundled by scripts/bundle-plant.mjs on build)
+scripts/        Build and tooling scripts
+docs/           ARCHITECTURE.md (flows, API, domain rules, security), DEPLOYMENT.md (domain, headers, DNS),
+                TESTING.md, SECURITY_PLAN.md, INSPECTION_FINDINGS.md (review ledger), RESTORE_CAPTCHA.md
 ```
 
 ## More
 
 - [Architecture and API reference](docs/ARCHITECTURE.md)
+- [Deployment, domain, headers and DNS](docs/DEPLOYMENT.md)
 - [Testing guide](docs/TESTING.md)
 - [Contributing](CONTRIBUTING.md), [engineering rules](AGENTS.md), [security policy](SECURITY.md), [changelog](CHANGELOG.md)
 - [MIT license](LICENSE)
