@@ -5,7 +5,7 @@ import { contactShadowMat } from './pot.js';
 import { leafUniforms, updateLeafGeometry } from './leaf.js';
 import { stemMat, updateStalkMesh } from './stalk.js';
 import { potUniforms } from './potShader.js';
-import { updateLeafDroplets } from './plant.js';
+import { updateLeafDroplets } from './droplets.js';
 import { plantObj, potObj } from './world.js';
 import { MOTION, state } from './state.js';
 

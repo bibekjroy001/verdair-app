@@ -85,7 +85,9 @@ const MAX_ANSWER_CHARS = 900;
 const MAX_ANSWER_SENTENCES = 3;
 const LLM_TIMEOUT_MS = 8000;
 const DEFAULT_LANGUAGE = 'the same language the user asked in';
-const INDOOR_TOPIC = /indoor|inside|flat|apartment|house|home|room|purifier|kitchen/i;
+// Whole words only: "walk home from school" or "classroom" is a commute question, not an indoor-air one.
+const INDOOR_TOPIC =
+  /\b(indoors?|inside|flat|apartment|bedroom|kitchen|purifier|air cleaner)\b|\b(at home|in (my|the|our) (house|home|room))\b/i;
 
 const INDOOR_TOPIC_LINE =
   'TOPIC: INDOOR AIR. Reply with exactly 2 items from INDOOR_HACKS fitted to their situation. Any technique not listed there (showers, bowls of water, humidifiers, fans) is wrong.';

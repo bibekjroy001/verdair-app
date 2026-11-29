@@ -85,6 +85,17 @@ describe('/api/ask', () => {
     expect(JSON.stringify(reply.body)).toMatch(/daily question limit/);
   });
 
+  it('does not charge junk requests to the daily AI budget', async () => {
+    vi.mocked(limits.dailyAiBudgetSpent).mockClear();
+    await post('/api/ask', { question: 'hi', lat: 'x', lon: 0 });
+    await post('/api/ask', { question: '', ...here });
+    await post('/api/ask', { question: {}, ...here });
+    await post('/api/voice', { audio: 'not base64!', mime: 'audio/webm', ...here });
+    expect(limits.dailyAiBudgetSpent).not.toHaveBeenCalled();
+    await post('/api/ask', { question: 'hi', ...here });
+    expect(limits.dailyAiBudgetSpent).toHaveBeenCalledOnce();
+  });
+
   it('asks for a city when the coordinates are bad', async () => {
     expect((await post('/api/ask', { question: 'hi', lat: 'x', lon: 0 })).status).toBe(400);
   });

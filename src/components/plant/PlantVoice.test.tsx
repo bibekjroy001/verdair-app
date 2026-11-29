@@ -18,7 +18,7 @@ const speak = vi.fn((u: { onend?: () => void }) => void (utterance = u));
 const cancel = vi.fn();
 
 const tap = (name: string) => userEvent.click(screen.getByRole('button', { name }));
-const answerBox = () => document.querySelector('p.sr-only');
+const answerBox = () => screen.getByTestId('answer');
 
 function startRecording() {
   const result = deferred<typeof SPOKEN | null>();

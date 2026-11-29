@@ -32,6 +32,17 @@ describe('LoadStatus', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  it('asks for a page reload when the human-check pass has expired', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    render(<LoadStatus failure={{ kind: 'session' }} onRetry={() => {}} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Your visit check has expired. Reload the page');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reload page' }));
+    expect(reload).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
   it('uses the singular for one second', () => {
     render(<LoadStatus failure={{ kind: 'rate', retryAfter: 1 }} />);
     expect(screen.getByRole('alert')).toHaveTextContent('wait 1 second and');

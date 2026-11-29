@@ -22,26 +22,32 @@ interface Refusal {
   error: string;
 }
 
-/** Checks for a bot, then the visitor's own limit, then the daily budget. Returns why the request is refused, or null. */
+/** Checks for a bot, then the visitor's own limit. Returns why the request is refused, or null. */
 async function findRefusal({ req, ip }: RouteContext): Promise<Refusal | null> {
   if (await failsHumanCheck(req)) return { status: 403, error: NOT_HUMAN };
   if (await tooManyRequests('ai', ip))
     return { status: 429, error: 'Too many questions. Please try again in a minute.' };
-  if (await dailyAiBudgetSpent())
-    return { status: 429, error: 'The demo has reached its daily question limit. Please try again tomorrow.' };
   return null;
 }
 
-/** Turns the recorded audio in the body into text. If it cannot, it sends the error reply and returns null. */
-async function transcribeBody({ res }: RouteContext, body: Record<string, unknown>): Promise<string | null> {
+interface Clip {
+  audio: string;
+  mime: string;
+}
+
+/** Checks the recording in the body. If it is unusable, it sends the error reply and returns null. */
+function readClip({ res }: RouteContext, body: Record<string, unknown>): Clip | null {
   const mime = audioType(body.mime);
   const audio = typeof body.audio === 'string' ? body.audio : '';
-  if (!audio || !mime || audio.length > MAX_AUDIO_CHARS || !isBase64(audio)) {
-    sendJson(res, 400, { error: 'That recording could not be used. Please try again.' });
-    return null;
-  }
+  if (audio && mime && audio.length <= MAX_AUDIO_CHARS && isBase64(audio)) return { audio, mime };
+  sendJson(res, 400, { error: 'That recording could not be used. Please try again.' });
+  return null;
+}
+
+/** Turns a checked recording into text. If it cannot, it sends the error reply and returns null. */
+async function transcribeClip({ res }: RouteContext, clip: Clip): Promise<string | null> {
   try {
-    const text = await transcribe(audio, mime);
+    const text = await transcribe(clip.audio, clip.mime);
     if (!text) sendJson(res, 422, { error: "I didn't catch that. Tap the plant and try again." });
     return text || null;
   } catch (err) {
@@ -62,17 +68,22 @@ interface Question {
   lon: number;
 }
 
-/** A question that is not a string (an object, array or number) counts as missing, not as "[object Object]". */
-async function readQuestionText(
-  context: RouteContext,
-  body: Record<string, unknown>,
-  channel: Channel,
-): Promise<string | null> {
-  if (channel === 'voice') return transcribeBody(context, body);
-  return typeof body.question === 'string' ? body.question : '';
+/** Junk (a bad place, an empty question, an unusable recording) must not use up the shared daily budget. */
+async function dailyBudgetIsSpent({ res }: RouteContext): Promise<boolean> {
+  if (!(await dailyAiBudgetSpent())) return false;
+  sendJson(res, 429, { error: 'The demo has reached its daily question limit. Please try again tomorrow.' });
+  return true;
 }
 
-/** Checks the place and gets the question text. If either is bad, it sends the error reply and returns null. */
+/** A typed question that is not a string (an object, array or number) counts as missing, not as "[object Object]". */
+function readTyped({ res }: RouteContext, body: Record<string, unknown>): string | null {
+  const text = typeof body.question === 'string' ? body.question : '';
+  if (text) return text;
+  sendJson(res, 400, { error: EMPTY_QUESTION });
+  return null;
+}
+
+/** Checks the place and the input, then the daily budget, then gets the question text. A bad step sends its reply and returns null. */
 async function readQuestion(
   context: RouteContext,
   body: Record<string, unknown>,
@@ -83,8 +94,9 @@ async function readQuestion(
     sendJson(context.res, 400, { error: 'Pick a city and try again.' });
     return null;
   }
-  const text = await readQuestionText(context, body, channel);
-  if (text === '' && channel === 'typed') sendJson(context.res, 400, { error: EMPTY_QUESTION });
+  const input = channel === 'voice' ? readClip(context, body) : readTyped(context, body);
+  if (!input || (await dailyBudgetIsSpent(context))) return null;
+  const text = typeof input === 'string' ? input : await transcribeClip(context, input);
   return text ? { text, ...point } : null;
 }
 

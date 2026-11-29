@@ -1,7 +1,8 @@
-// Builds the eleven stems (stalk, leaf and water droplets) and places the droplets on wet leaves.
+// Builds the eleven stems: each one a stalk, a leaf and the water beads that sit on it.
 import * as THREE from 'three';
 import { createLeafCanvasTexture, createLeafNormalMap } from './leafTextures.js';
-import { createAtmosphericLeafMaterial, createDynamicLeafGeometry, evaluateLeafPoint, getLeafShape } from './leaf.js';
+import { createAtmosphericLeafMaterial, createDynamicLeafGeometry } from './leaf.js';
+import { createDropletAssets, createLeafDroplets } from './droplets.js';
 import { createTaperedStalkGeometry, stemMat, updateStalkMesh } from './stalk.js';
 
 /**
@@ -27,14 +28,6 @@ const STEM_CONFIGS = [
   { azimuth: 6.0, reach: 0.55, height: 1.62, leafScale: 0.85, droop: 0.25, young: true },
 ];
 
-// [across, along, scale] positions of water beads on each leaf surface (see evaluateLeafPoint)
-const DROPLET_POSITIONS = [
-  [0.24, 0.36, 0.95],
-  [-0.28, 0.54, 1.15],
-  [0.16, 0.72, 0.85],
-  [-0.12, 0.86, 0.75],
-];
-
 const LEAF_LENGTH = 0.76;
 const LEAF_WIDTH = 0.43;
 
@@ -45,38 +38,6 @@ const TWIST_SPREAD = 0.34; // radians; total range of the leaf twist
 const PITCH_BIAS = 0.16; // radians the leaf is tilted forward at rest
 const PHASE_STEP = 0.65; // seconds of sway delay between neighbouring stems
 const SWAY_STRENGTH = { min: 0.8, step: 0.31, spread: 0.45 }; // multiplier on the wind sway of a stem
-
-const DROPLET_RADIUS = 0.011;
-const DROPLETS_VISIBLE_WETNESS = 0.04;
-const DROPLET_SIZE_PER_WETNESS = 1.15;
-const DROPLET_LIFT = 0.0042; // keeps a bead just above the leaf surface
-const DROPLET_NORMAL_STEP = 0.02; // surface step used to estimate which way the leaf faces
-
-function createDropletAssets() {
-  const geometry = new THREE.SphereGeometry(DROPLET_RADIUS, 10, 8);
-  geometry.scale(1.0, 1.25, 0.55); // flattened, so it sits on the leaf like a bead
-  const material = new THREE.MeshPhysicalMaterial({
-    color: 0xe6f7ff,
-    roughness: 0.04,
-    metalness: 0.0,
-    ior: 1.333,
-    transparent: true,
-    opacity: 0.8,
-    clearcoat: 1.0,
-  });
-  return { geometry, material };
-}
-
-// Water beads are children of the leaf mesh so they stay locked onto moving leaves
-function createLeafDroplets(leafMesh, dropletAssets) {
-  return DROPLET_POSITIONS.map(([across, along, baseScale]) => {
-    const drop = new THREE.Mesh(dropletAssets.geometry, dropletAssets.material);
-    drop.visible = false;
-    drop.userData = { across, along, baseScale };
-    leafMesh.add(drop);
-    return drop;
-  });
-}
 
 /**
  * Everything the wind and spring code needs to move one stem. The springs carry taps and raindrops:
@@ -170,41 +131,4 @@ export function buildBotanicalPlant(soilY) {
   root.position.y = soilY;
   const leafMeshes = stems.map((stem) => stem.leafMesh);
   return { root, stems, leafMeshes, matureLeafMat, youngLeafMat };
-}
-
-const dropPoint = new THREE.Vector3();
-const dropPointAcross = new THREE.Vector3();
-const dropPointAlong = new THREE.Vector3();
-const dropTangentAcross = new THREE.Vector3();
-const dropTangentAlong = new THREE.Vector3();
-const dropNormal = new THREE.Vector3();
-const FORWARD_AXIS = new THREE.Vector3(0, 0, 1);
-
-// Finds which way the leaf faces at the droplet's spot by taking two small steps along the surface.
-function placeDroplet(drop, leafShape, sizeFactor) {
-  const { across, along, baseScale } = drop.userData;
-  evaluateLeafPoint(across, along, leafShape, dropPoint);
-  evaluateLeafPoint(across + DROPLET_NORMAL_STEP, along, leafShape, dropPointAcross);
-  evaluateLeafPoint(across, along + DROPLET_NORMAL_STEP, leafShape, dropPointAlong);
-  dropTangentAcross.subVectors(dropPointAcross, dropPoint);
-  dropTangentAlong.subVectors(dropPointAlong, dropPoint);
-  dropNormal.crossVectors(dropTangentAcross, dropTangentAlong).normalize();
-  if (dropNormal.z < 0) dropNormal.negate();
-
-  const size = baseScale * sizeFactor;
-  drop.position.copy(dropPoint).addScaledVector(dropNormal, DROPLET_LIFT * size);
-  drop.quaternion.setFromUnitVectors(FORWARD_AXIS, dropNormal);
-  drop.scale.set(size, size, size);
-}
-
-export function updateLeafDroplets(stems, droop, curl, wetAmount) {
-  const show = wetAmount > DROPLETS_VISIBLE_WETNESS;
-  const sizeFactor = Math.min(1.0, wetAmount * DROPLET_SIZE_PER_WETNESS);
-  for (const stem of stems) {
-    const leafShape = getLeafShape(stem.leafGeo, droop, curl);
-    for (const drop of stem.droplets) {
-      drop.visible = show;
-      if (show) placeDroplet(drop, leafShape, sizeFactor);
-    }
-  }
 }

@@ -46,6 +46,12 @@ describe('useLiveAir', () => {
     expect(result.current.live).toBeNull();
   });
 
+  it('reports a 403 as an expired pass, not as an outage', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 403 }));
+    const { result } = renderHook(() => useLiveAir(DELHI));
+    await waitFor(() => expect(result.current.failure).toEqual({ kind: 'session' }));
+  });
+
   it('clears the failure once a retry succeeds', async () => {
     fetchMock.mockRejectedValueOnce(new Error('offline'));
     const { result, rerender } = renderHook(({ p }) => useLiveAir(p), { initialProps: { p: DELHI } });

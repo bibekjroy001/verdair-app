@@ -10,9 +10,26 @@ interface Props {
 const RETRY_BUTTON = `mt-3 ${DARK_BUTTON}`;
 
 function failureText(failure: LoadFailure, placeName?: string): string {
+  if (failure.kind === 'session') return 'Your visit check has expired. Reload the page to continue.';
   if (failure.kind === 'down') return `Live air data isn't available for ${placeName ?? 'this place'} right now.`;
   const seconds = failure.retryAfter;
   return `Too many requests. Please wait ${seconds} ${seconds === 1 ? 'second' : 'seconds'} and try again.`;
+}
+
+/** An expired pass needs a fresh page load; any other failure can simply be tried again. */
+function Action({ failure, onRetry }: Pick<Props, 'failure' | 'onRetry'>) {
+  if (failure?.kind === 'session')
+    return (
+      <button type="button" onClick={() => window.location.reload()} className={RETRY_BUTTON}>
+        Reload page
+      </button>
+    );
+  if (!onRetry) return null;
+  return (
+    <button type="button" onClick={onRetry} className={RETRY_BUTTON}>
+      Try again
+    </button>
+  );
 }
 
 /** Until the readings load, this heading is the page's only h1; StatusHeader takes over afterwards. */
@@ -34,11 +51,7 @@ export function LoadStatus({ failure, placeName, onRetry }: Props) {
       <p role="alert" className={`text-lg ${TEXT_STRONG}`}>
         {failureText(failure, placeName)}
       </p>
-      {onRetry && (
-        <button type="button" onClick={onRetry} className={RETRY_BUTTON}>
-          Try again
-        </button>
-      )}
+      <Action failure={failure} onRetry={onRetry} />
     </div>
   );
 }

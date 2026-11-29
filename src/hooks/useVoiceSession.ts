@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import { errorMessage, errorName } from '../utils/errors.ts';
 import { recordSpeech, type Recording } from '../utils/recordSpeech.ts';
 import { useLifestyle } from './useLifestyle.ts';
-import { ANSWER_ERROR, playAnswer, postVoice, type VoiceLocation } from './voiceClient.ts';
+import { ANSWER_ERROR, playAnswer, postQuestion, postVoice, type VoiceLocation } from './voiceClient.ts';
 
 export type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 
@@ -73,6 +73,24 @@ function createSendAnswer({ location, lifestyle, setLifestyle, setPhase, setNoti
       setNotice(errorMessage(error, ANSWER_ERROR));
       setPhase('idle');
     }
+  };
+}
+
+/** A typed question gets a written answer only, and no sound. */
+function createAskText({ location, lifestyle, setLifestyle, setPhase, setNotice, setAnswer }: Omit<SendDeps, 'speak'>) {
+  return async (question: string) => {
+    if (!location) return;
+    setNotice('');
+    setAnswer('');
+    setPhase('thinking');
+    try {
+      const reply = await postQuestion(question, lifestyle, location);
+      setAnswer(reply.answer);
+      if (reply.remember) setLifestyle(reply.remember);
+    } catch (error) {
+      setNotice(errorMessage(error, ANSWER_ERROR));
+    }
+    setPhase('idle');
   };
 }
 
@@ -148,6 +166,7 @@ export function useVoiceSession(location: VoiceLocation | null) {
   const { speak, stop } = useSpeaker(setPhase);
   const recordingRef = useRef<Recording | null>(null);
   const send = createSendAnswer({ location, lifestyle, setLifestyle, setPhase, setNotice, setAnswer, speak });
+  const sendText = createAskText({ location, lifestyle, setLifestyle, setPhase, setNotice, setAnswer });
   useStopOnPlaceChange(placeKey, recordingRef, stop);
 
   const clearText = () => {
@@ -156,5 +175,7 @@ export function useVoiceSession(location: VoiceLocation | null) {
   };
   const onTap = () => handleTap({ phase, stop, recordingRef, setPhase, setNotice, clearText, send });
 
-  return { phase, notice, answer, lifestyle, forgetLifestyle: () => setLifestyle(''), onTap };
+  const askText = (question: string) => (phase === 'idle' ? sendText(question) : undefined);
+
+  return { phase, notice, answer, lifestyle, forgetLifestyle: () => setLifestyle(''), onTap, askText };
 }

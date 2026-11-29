@@ -1,13 +1,16 @@
 import { fetchTelemetry } from '../weather/telemetry.ts';
 import type { AskFacts } from './ask.ts';
+import { cleanText } from './answerText.ts';
 
 const MAX_PLACE_CHARS = 80;
 
-/** Place names go into the AI prompt, so we keep only letters, digits and basic punctuation. */
-const safePlaceName = (name: unknown): string =>
-  String(name ?? 'this place')
+/** Place names go into the AI prompt, so they get the same injection scan as the question itself. */
+function safePlaceName(name: unknown): string {
+  const plain = String(name ?? '')
     .replace(/[^\p{L}\p{N} ,.'()-]/gu, '')
-    .slice(0, MAX_PLACE_CHARS) || 'this place';
+    .slice(0, MAX_PLACE_CHARS);
+  return cleanText(plain, MAX_PLACE_CHARS) || 'this place';
+}
 
 /** The numbers the assistant is allowed to quote, taken from live conditions for the place. */
 export async function buildAskFacts(name: unknown, lat: number, lon: number): Promise<AskFacts> {

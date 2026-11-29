@@ -1,4 +1,4 @@
-// Packs the plant page's 30 ES modules into one file so the page loads a few scripts instead of dozens.
+// Packs the plant page's 33 ES modules into one file so the page loads a few scripts instead of dozens.
 // `three` stays external: the page's import map still loads it from the CDN with an integrity hash.
 import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { build } from 'vite';

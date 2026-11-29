@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Answers now show as text under the plant, and a box under the plant takes a typed question (it uses `/api/ask`). Before, an answer was only spoken and read out to screen readers.
+- An expired human-check pass now asks for a page reload instead of reporting an air-data outage.
 - High contrast and Simple answers toggles in the header (saved in the browser). Simple answers adds an easy-words style line to the AI prompt for spoken questions.
 - A criteria table in the README.
 - Cloudflare Turnstile on the voice, ask and report routes. It switches on when `TURNSTILE_SECRET` and `VITE_TURNSTILE_SITEKEY` are set, and runs alongside BotID. CSP allows `challenges.cloudflare.com`.
@@ -30,6 +32,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The hCaptcha gate is gone for good; Cloudflare Turnstile replaces it (see Added).
 
 ### Fixed
+- Indoor-air tips no longer attach to commute questions such as "walk home from school" (the topic match now uses whole indoor phrases).
+- The place name now goes through the prompt-injection scan before it reaches the AI.
+- Requests with a bad place, an empty question or an unusable recording no longer count against the shared daily AI budget; the budget is checked once the input is valid.
+- `plant.js` was split so `droplets.js` holds the water-bead code and no source file passes 200 lines.
 - Fingerprinted build assets under `/assets/` are cached for a year (`immutable`), and CI now also checks formatting and prints the Node version.
 - The AI health prompt no longer tells the model to add diseases that the risk list does not name.
 - Request bodies are limited by bytes, not characters, and a character split across stream chunks is decoded correctly.

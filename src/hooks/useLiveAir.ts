@@ -9,12 +9,13 @@ export interface Live {
   placeSource?: Place['source'];
 }
 
-/** Why the readings are missing: the API asked us to slow down (429), or it is down or sent something unreadable. */
-export type LoadFailure = { kind: 'rate'; retryAfter: number } | { kind: 'down' };
+/** Why the readings are missing: told to slow down (429), the human-check pass ran out (403), or the API is down or unreadable. */
+export type LoadFailure = { kind: 'rate'; retryAfter: number } | { kind: 'session' } | { kind: 'down' };
 type Fetched = { payload: LivePayload } | { failure: LoadFailure };
 
-/** The result for every failure except being rate limited. */
+/** The result for every failure except being rate limited or losing the pass. */
 const DOWN: Fetched = { failure: { kind: 'down' } };
+const SESSION: Fetched = { failure: { kind: 'session' } };
 const DEFAULT_RETRY_SECONDS = 60;
 
 /** Retry-After carries whole seconds; an HTTP date or a missing header falls back to a minute. */
@@ -31,6 +32,7 @@ async function fetchLive(place: Place): Promise<Fetched> {
     if (response.status === 429) {
       return { failure: { kind: 'rate', retryAfter: retryAfterSeconds(response.headers.get('Retry-After')) } };
     }
+    if (response.status === 403) return SESSION;
     if (!response.ok) return DOWN;
     const parsed = LivePayloadSchema.safeParse(await response.json());
     return parsed.success ? { payload: parsed.data } : DOWN;

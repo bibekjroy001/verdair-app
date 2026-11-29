@@ -223,6 +223,11 @@ describe('prompt building', () => {
     vi.mocked(generateJson).mockClear();
     await ask('Can I jog?');
     expect(prompt()).not.toContain('TOPIC: INDOOR AIR');
+    for (const commute of ['Should my kid walk home from school?', 'Is the classroom safe for PE?']) {
+      vi.mocked(generateJson).mockClear();
+      await ask(commute);
+      expect(prompt()).not.toContain('TOPIC: INDOOR AIR');
+    }
   });
 
   it('gives the model 8 seconds, so a slow provider cannot hold the request open', async () => {
