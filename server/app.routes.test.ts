@@ -25,7 +25,7 @@ describe('place search and resolve', () => {
     const reply = await call({ url: '/api/location/search?q=zurich' });
     expect(reply.status).toBe(200);
     expect((reply.body as { results: { name: string }[] }).results[0].name).toBe('Zurich');
-    expect(reply.headers['cache-control']).toContain('s-maxage=3600');
+    expect(reply.headers['cache-control']).toBe('private, max-age=3600');
   });
 
   it('returns no results for a missing query', async () => {

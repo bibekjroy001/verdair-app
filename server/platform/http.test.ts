@@ -12,7 +12,7 @@ describe('sendJson', () => {
     const { res, reply } = fakeResponse();
     sendJson(res, 200, { a: 1 }, { cacheSeconds: 30 });
     const sent = await reply;
-    expect(sent.headers['cache-control']).toBe('public, s-maxage=30, stale-while-revalidate=60');
+    expect(sent.headers['cache-control']).toBe('private, max-age=30');
     expect(sent.headers['x-content-type-options']).toBe('nosniff');
     expect(sent.body).toEqual({ a: 1 });
   });

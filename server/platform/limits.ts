@@ -12,6 +12,7 @@ const PER_IP = {
   insight: { max: 30, windowSec: 60 },
   nearby: { max: 120, windowSec: 60 },
   report: { max: 3, windowSec: 3600 },
+  session: { max: 20, windowSec: 60 },
 } as const;
 
 const DAILY_AI_CAP = 5000;

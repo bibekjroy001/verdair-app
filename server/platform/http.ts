@@ -19,7 +19,7 @@ export function sendJson(res: ServerResponse, status: number, data: unknown, opt
   const { cacheSeconds = 0, retryAfterSeconds = DEFAULT_RETRY_AFTER_SECONDS } = options;
   const cache =
     cacheSeconds > 0 && status === 200
-      ? { 'Cache-Control': `public, s-maxage=${cacheSeconds}, stale-while-revalidate=${cacheSeconds * 2}` }
+      ? { 'Cache-Control': `private, max-age=${cacheSeconds}` }
       : { 'Cache-Control': 'no-store' };
   const retry = status === 429 ? { 'Retry-After': String(retryAfterSeconds) } : {};
   res.writeHead(status, { ...BASE_HEADERS, ...cache, ...retry });

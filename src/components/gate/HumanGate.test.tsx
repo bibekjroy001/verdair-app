@@ -1,0 +1,70 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HumanGate } from './HumanGate.tsx';
+import { loadTurnstile, type TurnstileOptions } from '../../utils/turnstile.ts';
+import { jsonResponse } from '../../testing/fixtures.ts';
+
+vi.mock('../../utils/turnstile.ts', () => ({ loadTurnstile: vi.fn(), turnstileSiteKey: () => 'site-key' }));
+
+let options: TurnstileOptions | undefined;
+const render$ = vi.fn((_slot: HTMLElement, opts: TurnstileOptions) => ((options = opts), 'w1'));
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  options = undefined;
+  vi.mocked(loadTurnstile).mockResolvedValue({ render: render$, remove: vi.fn() });
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+const renderGate = () =>
+  render(
+    <HumanGate>
+      <p>the app</p>
+    </HumanGate>,
+  );
+
+describe('HumanGate', () => {
+  it('opens the app straight away when the visitor already has a pass', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ human: true }));
+    renderGate();
+    expect(await screen.findByText('the app')).toBeInTheDocument();
+    expect(render$).not.toHaveBeenCalled();
+  });
+
+  it('shows the challenge first and opens the app only after the server accepts the token', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ human: false }))
+      .mockResolvedValueOnce(jsonResponse({ human: true }));
+    renderGate();
+    expect(await screen.findByText('Please confirm you are human to open Verdair.')).toBeInTheDocument();
+    expect(screen.queryByText('the app')).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(options).toBeDefined());
+    expect(options).toMatchObject({ sitekey: 'site-key', action: 'gate' });
+
+    act(() => options?.callback('token-1'));
+    expect(await screen.findByText('the app')).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(url).toBe('/api/session/verify');
+    expect(JSON.parse(String(init.body))).toEqual({ token: 'token-1' });
+  });
+
+  it('keeps the app closed when the server refuses the token, and offers a retry', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ human: false })).mockResolvedValueOnce(jsonResponse({}, 403));
+    renderGate();
+    await vi.waitFor(() => expect(options).toBeDefined());
+    act(() => options?.callback('bad'));
+    expect(await screen.findByText('The check did not pass. Please try again.')).toBeInTheDocument();
+    expect(screen.queryByText('the app')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => expect(render$).toHaveBeenCalledTimes(2));
+  });
+
+  it('fails closed when Cloudflare cannot be reached', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ human: false }));
+    vi.mocked(loadTurnstile).mockResolvedValue(null);
+    renderGate();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText('the app')).not.toBeInTheDocument();
+  });
+});

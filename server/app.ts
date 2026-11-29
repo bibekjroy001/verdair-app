@@ -2,10 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleAsk, handleReport, handleVoice } from './askRoutes.ts';
 import { nearbySummary } from './community/community.ts';
 import { describeNearby } from './community/nearbyView.ts';
+import { hasHumanPass } from './platform/humanPass.ts';
 import { clientIp, readBody, sendJson, sendPreflight, type RouteContext } from './platform/http.ts';
 import { insightAllowed, tooManyRequests } from './platform/limits.ts';
+import { hostAllowed } from './platform/site.ts';
 import { readCoords } from './platform/validate.ts';
 import { DEFAULT_PLACE, resolvePlace, searchPlaces } from './services/geo.ts';
+import { handleSessionStatus, handleSessionVerify } from './sessionRoutes.ts';
 import { fetchTelemetry, UpstreamError } from './weather/telemetry.ts';
 
 const SEARCH_CACHE_SECONDS = 3600;
@@ -59,6 +62,8 @@ async function handleNearby({ res, query, ip }: RouteContext) {
 interface Route {
   isPost: boolean;
   run: Handler;
+  /** Only the human-check routes are open; every other route needs a pass. */
+  isOpen?: boolean;
 }
 
 const ROUTES = new Map<string, Route>(
@@ -70,10 +75,14 @@ const ROUTES = new Map<string, Route>(
     '/api/ask': { isPost: true, run: handleAsk },
     '/api/voice': { isPost: true, run: handleVoice },
     '/api/community/report': { isPost: true, run: handleReport },
+    '/api/session/status': { isPost: false, run: handleSessionStatus, isOpen: true },
+    '/api/session/verify': { isPost: true, run: handleSessionVerify, isOpen: true },
   }),
 );
 
 const METHODS = new Set(['GET', 'HEAD', 'POST']);
+const WRONG_SITE = 'Verdair only answers on verdair.bibek.co.in.';
+const NEEDS_CHECK = 'Please reload the page and complete the human check.';
 
 function reportFailure(res: ServerResponse, error: unknown) {
   if (error instanceof UpstreamError) console.warn('[upstream]', error.message);
@@ -85,12 +94,15 @@ function reportFailure(res: ServerResponse, error: unknown) {
 
 export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   try {
+    if (!hostAllowed(req)) return sendJson(res, 403, { error: WRONG_SITE });
     if (req.method === 'OPTIONS') return sendPreflight(res);
     if (!METHODS.has(req.method ?? '')) return sendJson(res, 405, { error: 'Method Not Allowed' });
 
     const url = new URL(req.url || '/', 'http://localhost');
     const route = ROUTES.get(url.pathname);
     if (!route || route.isPost !== (req.method === 'POST')) return sendJson(res, 404, { error: 'Not Found' });
+    // Checked before any handler runs, so nothing upstream (weather, AI, storage) is touched without a pass.
+    if (!route.isOpen && !hasHumanPass(req)) return sendJson(res, 403, { error: NEEDS_CHECK });
 
     await route.run({ req, res, query: url.searchParams, ip: clientIp(req) });
   } catch (error) {

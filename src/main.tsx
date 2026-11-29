@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { HumanGate } from './components/gate/HumanGate.tsx';
 import { ErrorBoundary } from './components/layout/ErrorBoundary.tsx';
 import './index.css';
 
@@ -13,7 +14,9 @@ if (!rootElement) throw new Error('Missing #root element in index.html');
 createRoot(rootElement).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <HumanGate>
+        <App />
+      </HumanGate>
     </ErrorBoundary>
   </StrictMode>,
 );

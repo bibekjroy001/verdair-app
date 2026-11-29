@@ -113,7 +113,7 @@ describe('live weather', () => {
     expect(body.location.name).toBe('Delhi');
     // Fixture PM2.5 80 sits in the 61-90 band: 101 + (80 - 61) * 99 / 29 = 165.86, which rounds to 166 and outranks PM10 (114).
     expect(body.cpcbAqi).toBe(166);
-    expect(reply.headers['cache-control']).toContain('s-maxage=60');
+    expect(reply.headers['cache-control']).toBe('private, max-age=60');
   });
 
   it('answers 502 with a calm message when the weather source is down', async () => {
