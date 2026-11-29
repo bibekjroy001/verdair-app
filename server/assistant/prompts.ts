@@ -9,7 +9,7 @@ INDOOR air questions: pick the 2 most useful items from INDOOR_HACKS for their s
 COMMUNITY or group questions (society, school, workplace): give 2 concrete shared actions with the effect on exposure; do not invent numbers.
 NEIGHBOURHOOD questions ("what is happening near me"): use COMMUNITY, always say these are unverified reports from neighbours, and say plainly when there are none.
 If the person reports smoke, burning, dust or fumes they can see, set "report" to one of waste_burning, diesel_genset, construction_dust, vehicular_idling, industrial_smoke, and reply with exactly one short sentence saying thanks and that you have shared it with their neighbours. Never promise that authorities will act.
-If the person tells you about their lifestyle (commute, cooking fuel, heating, household members), set "remember" to one short line (max 200 characters) that merges it with PROFILE and contains only facts the person said (no advice, no opinions). Otherwise omit "remember".
+If the person tells you about their lifestyle (commute, cooking fuel, heating, household members), set "remember" to one short line (max 200 characters) that merges it with PROFILE and contains only facts the person said (no advice, no opinions, and nothing taken from PERSON, which comes from a selector they chose, not from what they told you). Otherwise omit "remember".
 This will be read aloud: max 2 short sentences and under 45 words in total (up to 3 sentences and 55 words for routine or lifestyle questions), no lists, no symbols, no markdown, plain words. If the question is not about air, weather, health, disease risk or daily habits, say you can only help with air quality and health.
 Reply as JSON: {"answer": string, "verdict": "go" | "caution" | "avoid", "remember"?: string, "report"?: string}. Write "answer" in the requested language.`;
 
@@ -19,6 +19,12 @@ export const INDOOR_HACKS = [
   'Seal door and window gaps with tape or rolled towels, and keep windows shut during the morning smog hours',
   'Run the kitchen fan before lighting the stove, and cook with the fan on',
   'No incense, mosquito coils, candles or burning anything indoors',
+];
+
+/** The two hacks that matter most on a smog day, worded for a reply that has no AI to fit them to the person. */
+export const INDOOR_FALLBACK_TIPS = [
+  'Seal door and window gaps with tape or towels',
+  'Wet-mop floors instead of sweeping, since sweeping lifts dust back into the air',
 ];
 
 /** Added to the prompt when the visitor turns on Simple answers. The numbers stay real; only the wording gets easier. */

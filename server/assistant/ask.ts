@@ -13,7 +13,7 @@ import { isReportCategory, type ReportCategory } from '../../shared/input/commun
 import { sanitizeAndGuardPrompt } from '../../shared/input/security.ts';
 import { summaryForPrompt, type CommunitySummary } from '../community/community.ts';
 import { generateJson } from '../services/llm.ts';
-import { INDOOR_HACKS, SIMPLE_STYLE_LINE, SYSTEM_PROMPT } from './prompts.ts';
+import { INDOOR_FALLBACK_TIPS, INDOOR_HACKS, SIMPLE_STYLE_LINE, SYSTEM_PROMPT } from './prompts.ts';
 import { splitSentences } from './sentences.ts';
 
 export const LANGUAGES = ['English', 'Hindi', 'Bengali', 'Assamese', 'Nepali'] as const;
@@ -61,8 +61,7 @@ const PROFILE_TEXT: Record<Profile, string> = {
   athlete: 'a person exercising hard outdoors (breathes in much more air)',
 };
 
-/** The answer used when no AI is available. It is built from the numbers and the safety verdict alone. */
-function ruleAnswer(facts: AskFacts, verdict: Verdict): string {
+function verdictAnswer(facts: AskFacts, verdict: Verdict): string {
   const { place, aqi, bestTime } = facts;
   if (verdict === 'avoid') {
     const goOut = bestTime.includes('No clean') ? '.' : `, and go out around ${bestTime} if you must.`;
@@ -71,6 +70,15 @@ function ruleAnswer(facts: AskFacts, verdict: Verdict): string {
   if (verdict === 'caution')
     return `Air in ${place} is moderate (AQI ${aqi}). Keep outdoor activity short and easy. Best time outside: ${bestTime}.`;
   return `Air in ${place} is clean (AQI ${aqi}). Normal outdoor activity is fine.`;
+}
+
+/**
+ * The answer used when no AI is available. It is built from the numbers and the safety verdict, and an indoor-air
+ * question also gets the same listed hacks the AI is limited to, so the answer still fits what was asked.
+ */
+function ruleAnswer(question: string, facts: AskFacts, verdict: Verdict): string {
+  const answer = verdictAnswer(facts, verdict);
+  return INDOOR_TOPIC.test(question) ? `${answer} ${INDOOR_FALLBACK_TIPS.join('. ')}.` : answer;
 }
 
 /** Home-remedy tips that do not clean the air. The AI sometimes suggests them, so sentences with them are removed. */
@@ -213,6 +221,6 @@ export async function answerQuestion(input: AskInput): Promise<AskResult | { err
 
   const prompt = buildPrompt({ ...understood, facts, context });
   const ai = await generateJson(SYSTEM_PROMPT, prompt, hasAnswer, LLM_TIMEOUT_MS);
-  if (!ai) return { answer: ruleAnswer(facts, floor), verdict: floor, source: 'rules', facts };
+  if (!ai) return { answer: ruleAnswer(understood.question, facts, floor), verdict: floor, source: 'rules', facts };
   return buildAiResult(ai, facts, floor);
 }

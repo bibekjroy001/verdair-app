@@ -193,6 +193,29 @@ describe('prompt building', () => {
     expect(prompt()).toContain('PERSON: a person with asthma');
   });
 
+  it('uses the profile the person chose over what their words suggest', async () => {
+    ai({ answer: 'Ok.' });
+    await ask('Can my kids play outside?', {}, 'elderly', undefined, { lifestyle: 'I have asthma' });
+    expect(prompt()).toContain('PERSON: an elderly person');
+  });
+
+  it('applies the chosen profile to the rule floor: AQI 160 is "caution" for adults and "avoid" for asthma', async () => {
+    vi.mocked(generateJson).mockResolvedValue(null);
+    const air = { aqi: 160 };
+    expect((await ask('Walk?', air, 'general')).verdict).toBe('caution');
+    expect((await ask('Walk?', air, 'asthma')).verdict).toBe('avoid');
+  });
+
+  it('still gives indoor-air tips from the fixed list when no AI is available', async () => {
+    vi.mocked(generateJson).mockResolvedValue(null);
+    const reply = await ask('How do I clean the air in my flat?', { aqi: 220 });
+    expect(reply.source).toBe('rules');
+    expect(reply.answer).toContain('Stay indoors');
+    expect(reply.answer).toContain('Seal door and window gaps');
+    expect(reply.answer).toContain('Wet-mop floors');
+    expect((await ask('Can I jog?', { aqi: 220 })).answer).not.toContain('Wet-mop');
+  });
+
   it('adds the indoor-air instruction only for indoor questions', async () => {
     ai({ answer: 'Ok.' });
     await ask('How do I clean the air in my flat?');
