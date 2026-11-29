@@ -5,6 +5,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Custom domain `verdair.bibek.co.in`; the old `verdair.vercel.app` address redirects to it. `docs/DEPLOYMENT.md` covers deploys, the address, headers and DNS, and `server/siteAddress.test.ts` keeps every file on the same address.
+- A real `404.html`, `sitemap.xml`, a canonical link, Open Graph and Twitter tags, JSON-LD and a social preview image. The page keeps one `h1` while the readings load or fail.
+- `scripts/bundle-plant.mjs` packs the plant page's modules into one minified file on build.
 - Inspection fixes: the full ledger of what two strict reviewers found is in `docs/INSPECTION_FINDINGS.md`.
 - `docs/TESTING.md`, a client/server contract test, axe accessibility tests, plant-data guard tests and shuffle-safe test isolation.
 - Credit links to Open-Meteo and OpenStreetMap, a skip link, and 44 px touch targets.
@@ -12,6 +15,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A coverage gate (`npm run coverage`) and about 55 new tests, including direct tests for location lookup, the day view, voice playback and the plant's messaging.
 
 ### Changed
+- Security headers: CSP starts from `default-src 'none'` and allows no inline styles; added `Cross-Origin-Embedder-Policy: require-corp`, HSTS `preload` and a CORS origin pinned to the site address. The catch-all rewrite is gone, so unknown paths return 404.
+- Plant performance: Three.js loads as `three.module.min.js`; the frame loop pauses when the tab is hidden or the plant is off screen; software rendering gets a low-power mode; pixel ratio is capped at 1.5 with a 1024 px shadow map. Blocking time in a desktop Lighthouse run fell from about 11.9 s to about 0.2 s.
+- The details panel loads after the headline, and BotID loads when the page is idle.
 - Shared pure logic moved from `src/utils` to `shared/`; components renamed to match what they show (`PollutionNumbers`, `TodayCard`, `HourlyForecast`, `StatusHeader`). The server now writes the status label, forecast and detail cards (`display`) and the neighbourhood sentences.
 - Severe smog now wins over rain in the plant scene, and the page, advice and AI text use one air-quality label.
 - Place search uses Open-Meteo only. Nominatim is limited to a cached reverse lookup.
