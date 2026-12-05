@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "botid": "^1.5.13",
+    "botid": "^1.5.14",
     "lucide-react": "^1.82.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
